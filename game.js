@@ -260,10 +260,11 @@ class Menu extends Phaser.Scene {
     if (!data.instant) this.cameras.main.fadeIn(450, 0, 0, 0);
     // Fondo oscuro con degradado y halo detrás de la ilustración
     const artX = portrait ? W / 2 : W * 0.68;
-    const artScale = portrait ? Math.min(W * 0.9 / 620, H * 0.56 / 900) : Math.min(H * 0.94 / 900, W * 0.5 / 620);
-    const pLogoS = Math.min(0.75, W * 0.62 / 560);
-    const stackH = 900 * artScale + 501 * pLogoS * 0.45 + 40 + 3 * 58;
-    const artTop = portrait ? Math.max(H * 0.03, (H - stackH) / 2 - 20) : H - 900 * artScale;
+    // Vertical: ilustración + logo + botones deben caber sin superponerse con la ayuda inferior
+    const pLogoS = Math.min(0.75, W * 0.62 / 560, H * 0.22 / 501);
+    const pLogoH = 501 * pLogoS, avail = H - (3 * 58 + 34) - 56 - 16;
+    const artScale = portrait ? Math.min(W * 0.9 / 620, (avail - pLogoH * 0.55) / 900) : Math.min(H * 0.94 / 900, W * 0.5 / 620);
+    const artTop = portrait ? 16 + Math.max(0, (avail - (900 * artScale + pLogoH * 0.55)) / 2) : H - 900 * artScale;
     // Fondo: el mismo bosque del juego en parallax lento, oscurecido para que la ilustración y el logo destaquen
     const lh = Math.max(H, 720);
     this.menuLayers = [['w1_far', 2], ['b2_clouds', 5], ['w1_mount', 8], ['w1_trees', 18], ['w1_near', 34]].map(([k, sp], i) => {
@@ -283,6 +284,14 @@ class Menu extends Phaser.Scene {
       ct.refresh();
     }
     this.add.image(0, 0, key).setOrigin(0);
+    // luz que entra entre las copas y neblina baja, en los tonos de la ilustración
+    const r1 = this.add.image(W * (portrait ? 0.1 : 0.2), -40, 'rays_a').setOrigin(0.109, 1).setAngle(150).setFlipX(true)
+      .setBlendMode('ADD').setTint(0xa9e6f5).setAlpha(0.16).setScale(Math.max(W, H) / 900);
+    this.tweens.add({ targets: r1, alpha: 0.26, angle: 146, duration: 6000, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    for (let i = 0; i < 3; i++) {
+      const m = this.add.image(W * (0.2 + i * 0.35), H - 30, 'glow').setTint(0x5d9aa8).setAlpha(0.16).setBlendMode('ADD').setScale(W / 140, 0.9);
+      this.tweens.add({ targets: m, x: m.x + 80, alpha: 0.24, duration: 7000 + i * 1500, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    }
     const halo = this.add.image(artX, artTop + 900 * artScale * 0.42, 'glow').setTint(0x7fc4d4).setAlpha(0.14)
       .setScale(artScale * 4.2).setBlendMode(Phaser.BlendModes.ADD);
     this.tweens.add({ targets: halo, alpha: 0.22, duration: 3200, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
@@ -296,7 +305,7 @@ class Menu extends Phaser.Scene {
       blendMode: 'ADD',
     });
     // sombra para separar la ilustración del fondo
-    this.add.image(artX + 8 * artScale, artTop + 18 * artScale, 'cover_shadow').setOrigin(0.5, 0).setScale(artScale * 2.06).setAlpha(0.6);
+    this.add.image(artX + 8 * artScale, artTop + 18 * artScale - 80 * artScale, 'cover_shadow').setOrigin(0.5, 0).setScale(artScale * 2).setAlpha(0.6);
     const art = this.add.image(artX, artTop, 'cover_art').setOrigin(0.5, 0).setScale(artScale);
     if (art.preFX) { art.preFX.addColorMatrix().contrast(0.12).saturate(0.08); }
     art.setAlpha(0); art.y += 20;
@@ -306,10 +315,10 @@ class Menu extends Phaser.Scene {
     // Columna izquierda: logo + botones
     const colX = portrait ? W / 2 : W * 0.29;
     const logoS = portrait ? pLogoS : Math.min(0.8, H * 0.5 / 501, W * 0.34 / 560);
-    const logoY = portrait ? artTop + 900 * artScale - 501 * pLogoS * 0.08 : H * 0.3;
+    const logoY = portrait ? artTop + 900 * artScale + pLogoH * 0.05 : H * 0.3;
     const logo = this.add.image(colX, logoY, 'logo').setScale(logoS * 0.85).setAlpha(0);
     this.tweens.add({ targets: logo, alpha: 1, scale: logoS, duration: 700, delay: 250, ease: 'Back.out' });
-    this.btnY = portrait ? logoY + 501 * logoS * 0.5 + 40 : H * 0.62;
+    this.btnY = portrait ? logoY + pLogoH * 0.5 + 34 : H * 0.62;
     this.portrait = portrait;
     this.colX = colX;
 
