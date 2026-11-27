@@ -1,0 +1,883 @@
+// Run Pudu Run — prototipo web v3 (Phaser 3)
+// Para reemplazar arte: cambia el archivo en assets/ manteniendo el nombre.
+{
+const FONT = '"Alegreya", Georgia, serif';
+const WORLD_H = 720;        // alto del mundo jugable
+const GY = 590;             // superficie del suelo
+const DEEP = 1800;          // hasta dónde se dibuja la tierra hacia abajo (pantallas verticales)
+
+// ---------- Tamaño lógico adaptable (horizontal / vertical) ----------
+function computeSize() {
+  const w = window.innerWidth || 1280, h = window.innerHeight || 720;
+  if (w >= h) return { W: Math.round(Math.min(1700, Math.max(960, 720 * w / h))), H: 720 };
+  return { W: 720, H: Math.round(Math.min(1560, Math.max(900, 720 * h / w))) };
+}
+
+// ---------- Física ----------
+const PHYS = {
+  gravity: 2300, maxRun: 380, accelGround: 2600, accelAir: 1700, decel: 3000,
+  jumpVel: 1000, jumpCut: 0.45, coyoteMs: 110, bufferMs: 130, maxFall: 1300,
+  airJumps: 1, airJumpVel: 900,
+};
+
+// ---------- Animaciones provisorias (frames del sprite de carrera) ----------
+const ANIM = { run: [0,1,2,3,4,5,6,7,8,9,10], idle: [6], jump: [8], fall: [10] };
+
+// ---------- Niveles ----------
+const LEVELS = [
+  {
+    name: 'Nivel 1 · Bosque', music: 'music', mood: 'day', width: 7400, sky: [0x5d93a9, 0x73adc5],
+    bg: [['w1_far', 0.02], ['b2_clouds', 0.04, 7], ['w1_mount', 0.12], ['w1_trees', 0.3], ['w1_near', 0.55]],
+    rays: { layer: 'w1_mount', peaks: [940, 2900], y: 190, flips: [false, true], boost: 1.7 },
+    ground: [[0,1450],[1700,2750],[3020,3560],[4000,5050],[5420,7400]],
+    islands: [[1575,450],[2885,440],[5235,420]],
+    blocks: [['a',2450,400],['b',4880,390],['c',6230,330]],
+    pillars: [[3790,470]],
+    stumps: [[0.75,980],[0.9,2150],[1.1,4380],[0.9,6050],[0.75,6420]],
+    spikes: [['spikes_a',1200],['spike_c',2580],['spikes_b',3300],['spikes_a',4640],['spike_d',5700],['spikes_b',6880]],
+    decor: [['bush_s',300],['fern',640],['bush_big',820],['fern',1900],['bush_s',2600],['bush_big',4150],['fern',5550],['bush_s',5900],['fern',6900]],
+    front: [[700,'fern'],[2600,'bush_big'],[4600,'fern'],[6400,'bush_big']],
+    goal: 7180,
+    maquis: (row, arc) => {
+      row(420, GY-60, 4); arc(1110, GY-120, 5); arc(1500, 380, 4, 55, 40); row(1900, GY-60, 3);
+      arc(2800, 370, 5, 55, 60); row(3560, 330, 3, 50); arc(3730, 380, 3, 50, 30); row(4200, GY-60, 3);
+      arc(4560, GY-190, 5, 55, 70); arc(5170, 330, 4, 55, 40); arc(5640, GY-140, 4); row(6600, GY-160, 5, 50);
+      arc(2420, 250, 3, 50, 20); arc(4850, 230, 3, 50, 20); row(6180, 170, 3, 50);
+    },
+  },
+  {
+    name: 'Nivel 2 · Cordillera', music: 'music', mood: 'day', width: 7800, sky: [0x5f9cb6, 0x73adc5], skyFill: true,
+    bg: [['b2_clouds', 0.03, 9], ['b2_mount', 0.08], ['b2_cliff', 0.18], ['b2_trunk', 0.3], ['b2_tree', 0.5]],
+    rays: { layer: 'b2_mount', peaks: [830, 3010], y: 300, flips: [false, true], boost: 1.25 },
+    ground: [[0,1200],[1500,2400],[2800,3300],[3900,4800],[5200,5900],[6400,7800]],
+    islands: [[1350,440],[5000,430]],
+    blocks: [['a',2600,410],['c',3720,380],['b',6280,380]],
+    pillars: [[3480,470],[6080,460]],
+    stumps: [[0.8,700],[1.0,2000],[0.9,4300],[1.1,6900]],
+    spikes: [['spikes_a',450],['spike_c',1750],['spikes_b',3100],['spikes_a',4550],['spike_d',5500],['spikes_b',7250]],
+    decor: [['fern',200],['bush_s',900],['bush_big',1650],['fern',2200],['bush_s',3000],['fern',4100],['bush_big',5400],['fern',6600],['bush_s',7450]],
+    front: [[800,'fern'],[2900,'bush_big'],[4900,'fern'],[7000,'bush_big']],
+    goal: 7580,
+    maquis: (row, arc) => {
+      row(160, GY-60, 3); arc(390, GY-180, 3, 55, 60); arc(1290, 370, 4, 55, 40); arc(1690, GY-180, 3, 55, 60);
+      arc(2560, 330, 3, 45, 20); arc(3040, GY-180, 3, 55, 60); arc(3440, 400, 2, 50, 10); arc(3680, 300, 3, 45, 20);
+      row(4000, GY-60, 3); arc(4490, GY-180, 3, 55, 60); arc(4950, 360, 4, 55, 30); arc(5440, GY-180, 3, 55, 60);
+      arc(6040, 390, 2, 50, 10); arc(6240, 300, 3, 45, 20); row(6600, GY-60, 3); arc(7190, GY-180, 3, 55, 60);
+      row(3660, 170, 3, 45); row(6220, 180, 3, 45);
+    },
+  },
+  {
+    name: 'Nivel 3 · Bosque nocturno', music: 'music2', mood: 'night', width: 8200, sky: [0x2b2f63, 0x3d4380],
+    tint: 0xa3a6e6, playerTint: 0xd6d6ff,
+    bg: [['w2_far', 0.03], ['w2_mid', 0.1], ['w2_rays', 0.1], ['w2_near', 0.22], ['w2_front', 0.4]],
+    ground: [[0,1300],[1650,2300],[2900,3500],[4300,5000],[5600,6300],[6900,8200]],
+    islands: [[1475,430],[3900,330],[5150,450],[6720,400]],
+    blocks: [['a',2480,420],['c',2720,360],['b',5420,380]],
+    pillars: [[3700,480],[4100,440],[6480,470]],
+    stumps: [[0.8,700],[1.0,2140],[0.85,4700],[1.1,7300]],
+    spikes: [['spikes_b',1000],['spikes_a',1840],['spike_c',3200],['spikes_a',4480],['spikes_b',5900],['spikes_a',7600]],
+    decor: [['fern',250],['bush_big',480],['bush_s',1150],['fern',1750],['bush_big',3050],['fern',4400],['bush_s',5750],['fern',7050],['bush_big',7450]],
+    front: [[900,'bush_big'],[3300,'fern'],[5800,'fern'],[7700,'bush_big']],
+    goal: 7980,
+    maquis: (row, arc) => {
+      row(300, GY-60, 4); arc(1420, 370, 4, 55, 40); arc(1780, GY-180, 3, 55, 60); arc(2440, 340, 3, 45, 20);
+      arc(2680, 280, 3, 45, 20); arc(3140, GY-180, 3, 55, 60); arc(3660, 400, 2, 50, 10); arc(3850, 250, 3, 50, 30);
+      arc(4060, 360, 2, 50, 10); arc(4600, GY-140, 4); arc(5100, 370, 4, 55, 30); arc(5380, 300, 3, 45, 20);
+      arc(5850, GY-180, 3, 55, 60); arc(6440, 390, 2, 50, 10); arc(6680, 320, 4, 55, 30); row(7200, GY-330, 4, 50);
+      row(3880, 150, 3, 45); row(5400, 190, 3, 45);
+    },
+  },
+];
+
+// ---------- Utilidades ----------
+function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+function playSfx(scene, key, cfg = {}) { if (scene.registry.get('muted')) return; try { scene.sound.play(key, cfg); } catch (e) {} }
+function startMusic(scene, key, amb = 'birds') {
+  const play = () => {
+    if (scene.registry.get('muted')) return;
+    const cur = scene.registry.get('musicKey');
+    if (cur !== key || !scene.sound.get(key)) {
+      if (cur) scene.sound.removeByKey(cur);
+      scene.sound.add(key, { loop: true, volume: 0.42 }).play();
+      scene.registry.set('musicKey', key);
+    }
+    const curA = scene.registry.get('ambKey');
+    if (curA !== amb || !scene.sound.get(amb)) {
+      if (curA) scene.sound.removeByKey(curA);
+      scene.sound.add(amb, { loop: true, volume: amb === 'birds' ? 0.3 : 0.16 }).play();
+      scene.registry.set('ambKey', amb);
+    }
+  };
+  if (scene.sound.locked) scene.sound.once('unlocked', play); else play();
+}
+function toggleMute(scene) {
+  const m = !scene.registry.get('muted');
+  scene.registry.set('muted', m); store('rpr-muted', m ? '1' : '0');
+  if (m) { scene.sound.stopAll(); scene.sound.removeAll(); scene.registry.set('musicKey', null); scene.registry.set('ambKey', null); }
+  else startMusic(scene, scene.registry.get('wantMusic') || 'music', scene.registry.get('wantAmb') || 'birds');
+  return m;
+}
+function onResize(scene, fn) {
+  scene.scale.on('resize', fn, scene);
+  scene.events.once('shutdown', () => scene.scale.off('resize', fn, scene));
+}
+
+// ---------- Botón de texto con píldora (estilo de tu UI) ----------
+class TextButton {
+  constructor(scene, label, onPick, size = 21) {
+    this.scene = scene; this.onPick = onPick;
+    this.pill = scene.add.nineslice(0, 0, 'pill', null, 200, 63, 48, 48, 0, 0).setAlpha(0).setScale(0.82);
+    this.txt = scene.add.text(0, 0, label, { fontFamily: FONT, fontSize: size, fontStyle: '700', color: '#e6d3b1' })
+      .setOrigin(0.5).setShadow(0, 2, '#000', 4);
+    this.pill.setSize(Math.max(200, this.txt.width / 0.82 + 90), 63);
+    this.zone = scene.add.zone(0, 0, this.pill.width * 0.82, 50).setInteractive({ useHandCursor: true });
+    this.parts = [this.pill, this.txt];
+  }
+  setLabel(l) { this.txt.setText(l); this.pill.setSize(Math.max(200, this.txt.width / 0.82 + 90), 63); this.zone.setSize(this.pill.width * 0.82, 50); }
+  setPos(x, y) { this.x = x; this.y = y; [this.pill, this.txt, this.zone].forEach(o => o.setPosition(x, y)); return this; }
+  setDepth(d) { [this.pill, this.txt].forEach(o => o.setDepth(d)); this.zone.setDepth(d + 1); return this; }
+  hover(on, instant) {
+    const s = this.scene;
+    s.tweens.killTweensOf(this.pill);
+    this.txt.setColor(on ? '#ffffff' : '#e6d3b1');
+    if (instant) this.pill.setAlpha(on ? 1 : 0);
+    else s.tweens.add({ targets: this.pill, alpha: on ? 1 : 0, duration: 180, ease: 'Sine.out' });
+  }
+  destroy() { [this.pill, this.txt, this.zone].forEach(o => o.destroy()); }
+}
+
+class ButtonGroup {
+  constructor(scene, defs, onPick, opts = {}) {
+    this.scene = scene; this.onPick = onPick; this.sel = -1; this.done = false;
+    this.items = defs.map((d, i) => {
+      const b = new TextButton(scene, d.label, null, opts.size || 21);
+      b.id = d.id;
+      b.zone.on('pointerover', () => this.select(i));
+      b.zone.on('pointerdown', () => this.pick(i));
+      if (opts.depth) b.setDepth(opts.depth);
+      return b;
+    });
+    const k = scene.input.keyboard, n = this.items.length;
+    this.handlers = {
+      up: () => this.select((this.sel + n - 1) % n), down: () => this.select((this.sel + 1) % n),
+      go: () => this.sel >= 0 && this.pick(this.sel),
+    };
+    ['UP', 'W'].forEach(c => k.on('keydown-' + c, this.handlers.up));
+    ['DOWN', 'S'].forEach(c => k.on('keydown-' + c, this.handlers.down));
+    ['ENTER', 'SPACE'].forEach(c => k.on('keydown-' + c, this.handlers.go));
+    this.select(0, true);
+  }
+  layout(x, y, gap) { this.items.forEach((b, i) => b.setPos(x, y + i * gap)); }
+  intro(delay = 0) {
+    this.items.forEach((b, i) => {
+      const parts = b.parts, a = parts.map(p => p.alpha);
+      parts.forEach(p => { p.setAlpha(0); p.y = b.y + 12; });
+      this.scene.tweens.add({ targets: parts, y: b.y, duration: 380, delay: delay + i * 70, ease: 'Cubic.out' });
+      parts.forEach((p, j) => this.scene.tweens.add({ targets: p, alpha: a[j], duration: 380, delay: delay + i * 70 }));
+    });
+  }
+  outro() { this.items.forEach(b => this.scene.tweens.add({ targets: b.parts, alpha: 0, duration: 150 })); }
+  select(i, silent) {
+    if (i === this.sel || this.done) return;
+    if (!silent) playSfx(this.scene, 'click', { volume: 0.22 });
+    this.sel = i; this.items.forEach((b, j) => b.hover(j === i, silent));
+  }
+  pick(i) {
+    if (this.done) return;
+    const b = this.items[i];
+    playSfx(this.scene, 'click', { volume: 0.5 });
+    if (b.id === 'toggle' || b.keepOpen) { this.onPick(b.id, b); return; }
+    this.done = true;
+    this.scene.tweens.add({ targets: b.pill, scaleX: 0.76, scaleY: 0.76, duration: 70, yoyo: true, onComplete: () => this.onPick(b.id, b) });
+  }
+  destroy() {
+    const k = this.scene.input.keyboard;
+    ['UP', 'W'].forEach(c => k.off('keydown-' + c, this.handlers.up));
+    ['DOWN', 'S'].forEach(c => k.off('keydown-' + c, this.handlers.down));
+    ['ENTER', 'SPACE'].forEach(c => k.off('keydown-' + c, this.handlers.go));
+    this.items.forEach(b => b.destroy());
+  }
+}
+
+// ---------- Texturas generadas (brillo, aves, partículas) ----------
+function makeTextures(scene) {
+  const tx = scene.textures;
+  const glow = tx.createCanvas('glow', 256, 256), c = glow.getContext();
+  const g = c.createRadialGradient(128, 128, 0, 128, 128, 128);
+  g.addColorStop(0, 'rgba(255,244,214,1)'); g.addColorStop(0.25, 'rgba(255,228,170,0.55)');
+  g.addColorStop(0.6, 'rgba(255,210,150,0.15)'); g.addColorStop(1, 'rgba(255,200,140,0)');
+  c.fillStyle = g; c.fillRect(0, 0, 256, 256); glow.refresh();
+  const gr = scene.make.graphics({ add: false });
+  gr.fillStyle(0xffffff, 1).fillCircle(4, 4, 4); gr.generateTexture('dot', 8, 8); gr.clear();
+  // aves: alas arriba / abajo
+  gr.lineStyle(3, 0x1d2a33, 1);
+  gr.beginPath(); gr.moveTo(2, 12); gr.lineTo(10, 3); gr.lineTo(16, 10); gr.lineTo(22, 3); gr.lineTo(30, 12); gr.strokePath();
+  gr.generateTexture('bird0', 32, 16); gr.clear(); gr.lineStyle(3, 0x1d2a33, 1);
+  gr.beginPath(); gr.moveTo(2, 4); gr.lineTo(10, 11); gr.lineTo(16, 7); gr.lineTo(22, 11); gr.lineTo(30, 4); gr.strokePath();
+  gr.generateTexture('bird1', 32, 16); gr.clear();
+  gr.fillStyle(0x7fae6a, 1).fillEllipse(6, 3, 12, 5); gr.generateTexture('leaf', 12, 6);
+  gr.destroy();
+}
+
+// =====================================================
+class Preload extends Phaser.Scene {
+  constructor() { super('Preload'); }
+  preload() {
+    const { width: W, height: H } = this.scale;
+    const bar = this.add.rectangle(W / 2 - 160, H / 2, 4, 4, 0x6fc79a).setOrigin(0, 0.5);
+    this.add.rectangle(W / 2, H / 2, 324, 8).setStrokeStyle(1, 0x2f5a52);
+    this.add.text(W / 2, H / 2 - 30, 'Cargando el bosque…', { fontFamily: FONT, fontSize: 18, color: '#9fc7b8' }).setOrigin(0.5);
+    this.load.on('progress', p => bar.width = 320 * p);
+    const A = 'assets/';
+    ['w1_far','w1_mount','w1_trees','w1_near','b2_clouds','b2_mount','b2_cliff','b2_trunk','b2_tree','w2_far','w2_mid','w2_rays','w2_near','w2_front','cover_art','victory_frame','victoria_titulo']
+      .forEach(k => this.load.image(k, A + k + '.webp'));
+    ['g_mid','g_edgeL','g_edgeR','g_mid_ext','g_edgeL_ext','g_edgeR_ext','pillar','pillar_ext','island','block_a','block_b','block_c',
+     'stump','fern','bush_big','bush_s','tuft_a','tuft_b','tuft_c','spikes_a','spikes_b','spike_c','spike_d',
+     'board','pausa_title','pill','maqui','logo','defeat_frame','defeat_title','rays_a','rays_b',
+     'cover_shadow','fg_fern','fg_bush','fg_0396','fg_0399','fg_0397',
+     'fol_0396','fol_0397','fol_0398','fol_0399','fol_0400','fol_0401']
+      .forEach(k => this.load.image(k, A + k + '.png'));
+    this.load.spritesheet('pudu', A + 'pudu_run.png', { frameWidth: 177, frameHeight: 208 });
+    ['music','music2','river','birds','jump1','jump2','death','step','click','bell'].forEach(k => this.load.audio(k, A + k + '.mp3'));
+  }
+  create() {
+    const mk = (key, frames, rate, repeat) => this.anims.create({ key, frames: this.anims.generateFrameNumbers('pudu', { frames }), frameRate: rate, repeat });
+    mk('run', ANIM.run, 17, -1); mk('idle', ANIM.idle, 1, -1); mk('jump', ANIM.jump, 1, 0); mk('fall', ANIM.fall, 1, 0);
+    makeTextures(this);
+    this.registry.set('muted', store('rpr-muted') === '1');
+    const go = () => this.scene.start('Menu');
+    if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('700 20px Alegreya'), document.fonts.load('500 16px Alegreya')]).then(go, go); else go();
+  }
+}
+
+// =====================================================
+class Menu extends Phaser.Scene {
+  constructor() { super('Menu'); }
+  create(data = {}) {
+    const { width: W, height: H } = this.scale;
+    const portrait = H > W;
+    this.registry.set('wantMusic', 'music'); this.registry.set('wantAmb', 'birds');
+    if (!data.instant) this.cameras.main.fadeIn(450, 0, 0, 0);
+    // Fondo oscuro con degradado y halo detrás de la ilustración
+    const artX = portrait ? W / 2 : W * 0.68;
+    const artScale = portrait ? Math.min(W * 0.9 / 620, H * 0.56 / 900) : Math.min(H * 0.94 / 900, W * 0.5 / 620);
+    const pLogoS = Math.min(0.75, W * 0.62 / 560);
+    const stackH = 900 * artScale + 501 * pLogoS * 0.45 + 40 + 3 * 58;
+    const artTop = portrait ? Math.max(H * 0.03, (H - stackH) / 2 - 20) : H - 900 * artScale;
+    // Fondo: el mismo bosque del juego en parallax lento, oscurecido para que la ilustración y el logo destaquen
+    const lh = Math.max(H, 720);
+    this.menuLayers = [['w1_far', 2], ['b2_clouds', 5], ['w1_mount', 8], ['w1_trees', 18], ['w1_near', 34]].map(([k, sp], i) => {
+      const ts = this.add.tileSprite(0, H, W, lh, k).setOrigin(0, 1);
+      ts.tileScaleX = ts.tileScaleY = lh / 540; ts.sp = sp; return ts;
+    });
+    const key = 'menuveil_' + W + 'x' + H;
+    if (!this.textures.exists(key)) {
+      const ct = this.textures.createCanvas(key, W, H), c = ct.getContext();
+      c.fillStyle = 'rgba(6,16,22,0.62)'; c.fillRect(0, 0, W, H);
+      const cx = artX, cy = artTop + 900 * artScale * 0.45;
+      const rg = c.createRadialGradient(cx, cy, Math.min(W, H) * 0.15, cx, cy, Math.max(W, H) * 0.9);
+      rg.addColorStop(0, 'rgba(6,16,22,0)'); rg.addColorStop(1, 'rgba(3,8,11,0.85)');
+      c.fillStyle = rg; c.fillRect(0, 0, W, H);
+      if (!portrait) { const lg = c.createLinearGradient(0, 0, W * 0.55, 0); lg.addColorStop(0, 'rgba(4,10,14,0.7)'); lg.addColorStop(1, 'rgba(4,10,14,0)'); c.fillStyle = lg; c.fillRect(0, 0, W, H); }
+      else { const lg = c.createLinearGradient(0, H * 0.5, 0, H); lg.addColorStop(0, 'rgba(4,10,14,0)'); lg.addColorStop(1, 'rgba(4,10,14,0.8)'); c.fillStyle = lg; c.fillRect(0, 0, W, H); }
+      ct.refresh();
+    }
+    this.add.image(0, 0, key).setOrigin(0);
+    const halo = this.add.image(artX, artTop + 900 * artScale * 0.42, 'glow').setTint(0x7fc4d4).setAlpha(0.14)
+      .setScale(artScale * 4.2).setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: halo, alpha: 0.22, duration: 3200, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    this.add.particles(0, 0, 'leaf', {
+      x: { min: 0, max: W }, y: -20, lifespan: 12000, speedY: { min: 25, max: 50 }, speedX: { min: -40, max: -10 },
+      rotate: { start: 0, end: 540 }, alpha: { start: 0.7, end: 0.1 }, scale: { min: 0.7, max: 1.2 }, frequency: 1400,
+    });
+    this.add.particles(0, 0, 'dot', {
+      x: { min: 0, max: W }, y: { min: 0, max: H }, lifespan: 5000, speedY: { min: -14, max: -4 }, speedX: { min: -8, max: 8 },
+      scale: { start: 0.5, end: 0 }, alpha: { start: 0.0, end: 0.9, ease: 'Sine.inOut' }, tint: [0xd7f59a, 0xffe7a3], frequency: 260,
+      blendMode: 'ADD',
+    });
+    // sombra para separar la ilustración del fondo
+    this.add.image(artX + 8 * artScale, artTop + 18 * artScale, 'cover_shadow').setOrigin(0.5, 0).setScale(artScale * 2.06).setAlpha(0.6);
+    const art = this.add.image(artX, artTop, 'cover_art').setOrigin(0.5, 0).setScale(artScale);
+    if (art.preFX) { art.preFX.addColorMatrix().contrast(0.12).saturate(0.08); }
+    art.setAlpha(0); art.y += 20;
+    this.tweens.add({ targets: art, alpha: 1, y: artTop, duration: 900, ease: 'Cubic.out' });
+    this.tweens.add({ targets: art, y: artTop - 6, duration: 4200, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 900 });
+
+    // Columna izquierda: logo + botones
+    const colX = portrait ? W / 2 : W * 0.29;
+    const logoS = portrait ? pLogoS : Math.min(0.8, H * 0.5 / 501, W * 0.34 / 560);
+    const logoY = portrait ? artTop + 900 * artScale - 501 * pLogoS * 0.08 : H * 0.3;
+    const logo = this.add.image(colX, logoY, 'logo').setScale(logoS * 0.85).setAlpha(0);
+    this.tweens.add({ targets: logo, alpha: 1, scale: logoS, duration: 700, delay: 250, ease: 'Back.out' });
+    this.btnY = portrait ? logoY + 501 * logoS * 0.5 + 40 : H * 0.62;
+    this.portrait = portrait;
+    this.colX = colX;
+
+    const hint = this.add.text(colX, H - (portrait ? 26 : 30),
+      this.sys.game.device.input.touch ? 'Toca dos veces ▲ para el doble salto' : '← →  correr    espacio  saltar (x2 en el aire)    esc  pausa',
+      { fontFamily: FONT, fontSize: 14, color: '#9fbdb2' }).setOrigin(0.5).setAlpha(0);
+    this.tweens.add({ targets: hint, alpha: 0.8, duration: 600, delay: 900 });
+    this.input.keyboard.on('keydown-M', () => this.refreshMain());
+    this.showMain(data.instant ? 0 : 450);
+    startMusic(this, 'music', 'birds');
+    onResize(this, () => this.scene.restart({ instant: true }));
+  }
+  showMain(delay = 0) {
+    if (this.group) this.group.destroy();
+    const muted = this.registry.get('muted');
+    this.group = new ButtonGroup(this, [
+      { id: 'play', label: 'Nueva partida' },
+      { id: 'levels', label: 'Elegir nivel' },
+      { id: 'toggle', label: muted ? 'Sonido: no' : 'Sonido: sí' },
+    ], (id, b) => {
+      if (id === 'play') this.startLevel(0);
+      else if (id === 'levels') this.showLevels();
+      else { const m = toggleMute(this); b.setLabel(m ? 'Sonido: no' : 'Sonido: sí'); }
+    }, { size: this.portrait ? 24 : 21 });
+    this.group.layout(this.colX, this.btnY, this.portrait ? 58 : 50);
+    this.group.intro(delay);
+  }
+  refreshMain() { toggleMute(this); this.showMain(); }
+  update(t, dt) { (this.menuLayers || []).forEach(l => { l.tilePositionX += l.sp * dt / 1000 / l.tileScaleX; }); }
+  showLevels() {
+    this.group.destroy();
+    let done = []; try { done = JSON.parse(store('rpr-done') || '[]'); } catch (e) {}
+    this.group = new ButtonGroup(this, [
+      ...LEVELS.map((l, i) => ({ id: 'L' + i, label: l.name + (done.includes(i) ? '  ✓' : '') })),
+      { id: 'back', label: 'Volver' },
+    ], id => { if (id === 'back') this.showMain(); else this.startLevel(+id.slice(1)); }, { size: this.portrait ? 24 : 21 });
+    this.group.layout(this.colX, this.btnY, this.portrait ? 58 : 50);
+    this.group.intro(0);
+  }
+  startLevel(i) {
+    this.cameras.main.fadeOut(350, 0, 0, 0, (c, p) => { if (p === 1) this.scene.start('Game', { level: i }); });
+  }
+}
+
+// =====================================================
+class Game extends Phaser.Scene {
+  constructor() { super('Game'); }
+  create(data = {}) {
+    const L = this.L = LEVELS[this.levelIndex = data.level || 0];
+    // la escena se reutiliza entre niveles: limpiar referencias del nivel anterior
+    this.front = []; this.rayGroups = this.clouds = this.leaves = this.fireflies = this.sun = this.touchUI = null; this.rootDefs = [];
+    this.state = 'play'; this.maquis = 0;
+    this.registry.set('wantMusic', L.music); this.registry.set('wantAmb', L.mood === 'day' ? 'birds' : 'river');
+    this.physics.world.setBounds(0, -600, L.width, DEEP + 600);
+    this.physics.world.gravity.y = PHYS.gravity;
+
+    // ---- Fondo: cielo + capas de parallax ----
+    this.skyFill = this.add.graphics().setScrollFactor(0).setDepth(0);
+    this.layers = L.bg.map(([k, f, drift], i) => {
+      const ts = this.add.tileSprite(0, 0, 10, 10, k).setOrigin(0, 1).setScrollFactor(0).setDepth(1 + i);
+      ts.tileScaleX = ts.tileScaleY = WORLD_H / 540;
+      if (k === 'b2_clouds' && L.bg[0][0] !== 'b2_clouds') ts.setAlpha(0.8);
+      return { ts, f, k, drift: drift || 0, off: 0 };
+    });
+    this.raysDepth = this.layers.findIndex(l => L.rays && l.k === L.rays.layer) + 0.6;
+    this.veil = this.add.rectangle(0, 0, 10, 10, L.mood === 'night' ? 0x0a0c24 : 0x06171a, L.mood === 'night' ? 0.18 : 0.24)
+      .setOrigin(0).setScrollFactor(0).setDepth(9);
+    this.makeAmbient();
+
+    // ---- Mundo ----
+    this.solids = this.physics.add.staticGroup();
+    this.oneway = this.physics.add.staticGroup();
+    this.hazards = this.physics.add.staticGroup();
+    const body = (group, x, y, w, h) => { const r = this.add.rectangle(x, y, w, h).setOrigin(0).setVisible(false); group.add(r); r.body.updateFromGameObject(); return r; };
+    const tint = o => { if (L.tint) o.setTint(L.tint); return o; };
+
+    // Precipicios: el hueco se oscurece hacia abajo
+    const pits = this.add.graphics().setDepth(10);
+    L.ground.forEach(([, b], i) => {
+      const nx = L.ground[i + 1]; if (!nx) return;
+      pits.fillGradientStyle(0x0a1f22, 0x0a1f22, 0x010404, 0x010404, 0.15, 0.15, 1, 1);
+      pits.fillRect(b - 20, GY + 20, nx[0] - b + 40, 420); pits.fillStyle(0x010404, 1).fillRect(b - 20, GY + 440, nx[0] - b + 40, DEEP);
+    });
+
+    // Suelo: tramo central repetible + bordes con su forma natural
+    const EL = 129, ER = 125, TOP = 6;
+    L.ground.forEach(([a, b]) => {
+      const hasL = a > 0, hasR = b < L.width;
+      const x0 = a + (hasL ? EL : 0), x1 = b - (hasR ? ER : 0);
+      const y0 = GY - TOP;
+      tint(this.add.tileSprite(x0, y0, x1 - x0, 384, 'g_mid').setOrigin(0).setDepth(12));
+      tint(this.add.tileSprite(x0, y0 + 383, x1 - x0, DEEP - y0, 'g_mid_ext').setOrigin(0).setDepth(12));
+      if (hasL) { tint(this.add.image(a, y0, 'g_edgeL').setOrigin(0).setDepth(12)); tint(this.add.tileSprite(a, y0 + 383, EL, DEEP - y0, 'g_edgeL_ext').setOrigin(0).setDepth(12)); }
+      if (hasR) { tint(this.add.image(x1, y0, 'g_edgeR').setOrigin(0).setDepth(12)); tint(this.add.tileSprite(x1, y0 + 383, ER, DEEP - y0, 'g_edgeR_ext').setOrigin(0).setDepth(12)); }
+      body(this.solids, a + 4, GY, b - a - 8, 260);
+      const tufts = ['tuft_a', 'tuft_b', 'tuft_c'];
+      for (let x = a + 60; x < b - 60; x += 110 + ((x * 7) % 120)) tint(this.add.image(x, GY + 4, tufts[x % 3]).setOrigin(0.5, 1).setDepth(13));
+    });
+
+    // Decoración detrás del pudú
+    L.decor.forEach(([k, x]) => tint(this.add.image(x, GY + 10, k).setOrigin(0.5, 1).setScale(k === 'bush_s' ? 1.1 : 1.25).setDepth(11)));
+
+    // Tocones (sólidos)
+    L.stumps.forEach(([s, x]) => {
+      const img = tint(this.add.image(x, GY + 8, 'stump').setOrigin(0.5, 1).setScale(s).setDepth(13));
+      const w = img.displayWidth * 0.6, top = img.y - img.displayHeight * 0.86;
+      body(this.solids, x - w / 2 + img.displayWidth * 0.1, top, w, GY - top + 10);
+    });
+
+    // Islas flotantes (se atraviesan desde abajo) con raíces colgantes
+    this.roots = this.add.graphics().setDepth(13);
+    this.rootDefs = [];
+    L.islands.forEach(([x, y]) => {
+      tint(this.add.image(x, y, 'island').setOrigin(0.5, 0).setDepth(14));
+      body(this.oneway, x - 108, y + 10, 216, 18);
+      for (let i = 0; i < 6; i++) this.rootDefs.push({ x: x - 60 + i * 24 + ((i * 13) % 9), y: y + 108 - Math.abs(i - 2.5) * 12, len: 30 + ((i * 37) % 45), ph: i * 1.3 });
+    });
+    // Columnas que salen del precipicio
+    L.pillars.forEach(([x, y]) => {
+      tint(this.add.image(x, y, 'pillar').setOrigin(0.5, 0).setDepth(14));
+      tint(this.add.tileSprite(x, y + 376, 126, DEEP - y, 'pillar_ext').setOrigin(0.5, 0).setDepth(14));
+      body(this.oneway, x - 54, y + 12, 108, 18);
+    });
+    // Bloques flotantes pequeños (sólidos)
+    L.blocks.forEach(([k, x, y]) => {
+      tint(this.add.image(x, y, 'block_' + k).setOrigin(0.5, 0).setDepth(14));
+      body(this.oneway, x - 52, y + 8, 104, 18);   // se atraviesan desde abajo: sin golpes de cabeza
+    });
+    this.oneway.getChildren().forEach(r => { const c = r.body.checkCollision; c.down = c.left = c.right = false; });
+
+    // Espinas
+    L.spikes.forEach(([k, x]) => {
+      const img = this.add.image(x, GY + 6, k).setOrigin(0.5, 1).setScale(1.1).setDepth(13);
+      if (L.tint) img.setTint(0xc9a9d8);
+      const w = img.displayWidth * 0.6, h = img.displayHeight * 0.55;
+      body(this.hazards, x - w / 2, img.y - img.displayHeight + 4, w, h);
+    });
+
+    // Maquis
+    this.maquiGroup = this.physics.add.staticGroup(); this.maquiTotal = 0;
+    const pts = [];
+    const row = (x, y, n, dx = 60) => { for (let i = 0; i < n; i++) pts.push([x + i * dx, y]); };
+    const arc = (x, y, n, dx = 55, h = 90) => { for (let i = 0; i < n; i++) { const t = n > 1 ? i / (n - 1) : 0.5; pts.push([x + i * dx, y - Math.sin(t * Math.PI) * h]); } };
+    L.maquis(row, arc);
+    pts.forEach(([x, y]) => {
+      const halo = this.add.image(x, y, 'glow').setScale(0.24).setDepth(14.5).setBlendMode('ADD').setTint(0x9b5cff).setAlpha(0.22);
+      this.tweens.add({ targets: halo, alpha: 0.42, scale: 0.28, duration: 1300 + (x % 500), yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      const m = this.add.image(x, y, 'maqui').setScale(0.5).setDepth(15);
+      m.halo = halo;
+      this.maquiGroup.add(m); m.body.setSize(32, 32);
+      this.tweens.add({ targets: [m, halo], y: y - 6, duration: 900 + (x % 300), yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      this.maquiTotal++;
+    });
+
+    // Meta
+    const gx = L.goal;
+    tint(this.add.image(gx, GY + 10, 'bush_big').setOrigin(0.5, 1).setScale(1.9).setDepth(13));
+    const glow = this.add.image(gx, GY - 170, 'glow').setScale(0.9).setAlpha(0.5).setBlendMode('ADD').setDepth(14);
+    this.tweens.add({ targets: glow, scale: 1.15, alpha: 0.25, duration: 1100, yoyo: true, repeat: -1 });
+    const gm = this.add.image(gx, GY - 170, 'maqui').setScale(1.2).setDepth(15);
+    this.tweens.add({ targets: gm, y: gm.y - 12, duration: 1200, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    this.goal = this.add.zone(gx, GY - 150, 120, 320); this.physics.add.existing(this.goal, true);
+
+    // Pudú
+    const p = this.player = this.physics.add.sprite(120, GY - 120, 'pudu', 6).setScale(0.9).setDepth(20);
+    if (L.playerTint) p.setTint(L.playerTint);
+    p.body.setSize(62, 138).setOffset((177 - 62) / 2, 200 - 138);
+    p.body.setMaxVelocity(PHYS.maxRun, PHYS.maxFall);
+    p.setCollideWorldBounds(true); p.play('idle');
+    this.physics.add.collider(p, this.solids);
+    this.physics.add.collider(p, this.oneway);
+    this.physics.add.overlap(p, this.hazards, () => this.die());
+    this.physics.add.overlap(p, this.maquiGroup, (pl, m) => this.collect(m));
+    this.physics.add.overlap(p, this.goal, () => this.win());
+
+    // Primer plano: plantas oscuras que pasan delante (profundidad)
+    // Primer plano: helechos y arbustos desenfocados (sin bordes rectos). Se evita que tapen espinas:
+    // un objeto con scrollFactor 1.3 se ve sobre la espina cuando x ≈ hx + 0.3·(hx − 640).
+    const fgTint = L.mood === 'day' ? 0xffffff : 0x9a90d8;
+    const covers = x => L.spikes.some(([, hx]) => Math.abs(x - hx - 0.3 * (hx - 640)) < 360);
+    this.front = [];
+    L.front.forEach(([x0, k], i) => {
+      let x = x0; for (let t = 0; t < 12 && covers(x); t++) x += 120;
+      if (covers(x)) return;
+      const img = this.add.image(x, GY + 240, k === 'fern' ? 'fg_fern' : 'fg_bush').setOrigin(0.5, 1).setScale(2.1)
+        .setTint(fgTint).setAlpha(0.92).setScrollFactor(1.3, 1).setDepth(30);
+      this.front.push(img);
+    });
+
+    // Partículas
+    this.dust = this.add.particles(0, 0, 'dot', { speed: { min: 30, max: 120 }, angle: { min: 200, max: 340 }, lifespan: 380, scale: { start: 0.9, end: 0 }, alpha: { start: 0.6, end: 0 }, tint: 0xcfe6da, gravityY: 300, emitting: false }).setDepth(19);
+    this.sparkle = this.add.particles(0, 0, 'dot', { speed: { min: 60, max: 180 }, lifespan: 450, scale: { start: 1, end: 0 }, tint: [0x9fd0ff, 0xffffff, 0x5a6fd6], emitting: false }).setDepth(21);
+    this.ring = this.add.ellipse(0, 0, 90, 26).setStrokeStyle(3, 0xcfe6da, 1).setAlpha(0).setDepth(19);
+
+    // HUD
+    this.hudIcon = this.add.image(0, 0, 'maqui').setScrollFactor(0).setScale(0.42).setDepth(50);
+    this.hud = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: 20, fontStyle: '700', color: '#eef4ee' })
+      .setOrigin(0, 0.5).setScrollFactor(0).setDepth(50).setShadow(0, 2, '#000', 5);
+    this.pauseBtn = this.add.container(0, 0).setScrollFactor(0).setDepth(50);
+    const pb = this.add.circle(0, 0, 20, 0x0b1d1f, 0.45).setStrokeStyle(1.5, 0xcfe6da, 0.6);
+    const bars = this.add.graphics(); bars.fillStyle(0xeef4ee, 1).fillRoundedRect(-7, -8, 5, 16, 1.5).fillRoundedRect(2, -8, 5, 16, 1.5);
+    this.pauseBtn.add([pb, bars]).setSize(44, 44).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.openOverlay('pause'));
+    this.levelCard = this.add.text(0, 0, L.name, { fontFamily: FONT, fontSize: 22, fontStyle: '700', color: '#f3ead8' })
+      .setOrigin(0.5).setScrollFactor(0).setDepth(50).setShadow(0, 2, '#000', 8).setAlpha(0);
+    this.tweens.add({ targets: this.levelCard, alpha: 1, duration: 500, delay: 300, hold: 1800, yoyo: true });
+    this.updateHud();
+
+    // Entrada
+    const K = Phaser.Input.Keyboard.KeyCodes;
+    this.keys = this.input.keyboard.addKeys({ left: K.LEFT, right: K.RIGHT, a: K.A, d: K.D, up: K.UP, w: K.W, space: K.SPACE, z: K.Z });
+    ['ESC', 'P'].forEach(c => this.input.keyboard.on('keydown-' + c, () => this.openOverlay('pause')));
+    this.input.keyboard.on('keydown-M', () => toggleMute(this));
+    this.touch = { left: false, right: false, jump: false };
+    if (this.sys.game.device.input.touch) this.makeTouchControls();
+
+    this.lastGrounded = -1000; this.lastJumpPress = -1000; this.jumpHeld = false; this.wasGrounded = true; this.stepT = 0;
+    this.airJumpsLeft = PHYS.airJumps;
+    const onResume = () => this.input.keyboard.resetKeys();
+    this.events.on('resume', onResume); this.events.once('shutdown', () => this.events.off('resume', onResume));
+
+    const cam = this.cameras.main;
+    cam.startFollow(p, true, 0.12, 0.1, -140, 0);
+    cam.setDeadzone(80, 2000);
+    cam.fadeIn(350, 0, 0, 0);
+    this.layout();
+    onResize(this, () => this.layout());
+    startMusic(this, L.music, L.mood === 'day' ? 'birds' : 'river');
+  }
+
+  // ---- Ambiente: luz entre montañas, aves, hojas / luciérnagas, rayos ----
+  makeAmbient() {
+    const L = this.L;
+    this.ambient = [];
+    if (L.mood === 'day') {
+      // Haces de luz que salen por detrás de la montaña (luz direccional, no radial)
+      this.peaks = L.rays.peaks; const rd = this.raysDepth;
+      this.rayGroups = this.peaks.map((pk, pi) => {
+        const flip = !!(L.rays.flips || [])[pi], bo = L.rays.boost || 1, ox = flip ? 1 - 0.109 : 0.109;
+        const a = this.add.image(0, 0, 'rays_a').setOrigin(ox, 1).setFlipX(flip).setScrollFactor(0).setDepth(rd).setBlendMode('ADD').setAlpha(0.4 * bo);
+        const b = this.add.image(0, 0, 'rays_b').setOrigin(ox, 1).setFlipX(flip).setScrollFactor(0).setDepth(rd).setBlendMode('ADD').setAlpha(0.25 * bo);
+        const core = this.add.image(0, 0, 'glow').setScrollFactor(0).setDepth(rd - 0.05).setBlendMode('ADD').setAlpha(0.22).setScale(1.4, 0.8);
+        const sw = flip ? -1 : 1;
+        this.tweens.add({ targets: a, angle: { from: -2 * sw, to: 2 * sw }, duration: 9000, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+        this.tweens.add({ targets: b, angle: { from: 3 * sw, to: -2 * sw }, duration: 12000, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+        this.tweens.add({ targets: a, alpha: Math.min(1, 0.6 * bo), duration: 3400, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+        return [a, b, core];
+      });
+      const flare = () => {
+        if (!this.rayGroups) return;
+        this.rayGroups.forEach(g => this.tweens.add({ targets: g[1], alpha: 0.6, duration: 1400, yoyo: true, ease: 'Sine.inOut' }));
+        this.time.delayedCall(Phaser.Math.Between(6500, 10000), flare);
+      };
+      this.time.delayedCall(2500, flare);
+      this.time.addEvent({ delay: 400, callback: () => this.spawnFlock(), callbackScope: this });
+      this.time.addEvent({ delay: 9000, loop: true, callback: () => this.spawnFlock() });
+      this.leaves = this.add.particles(0, 0, 'leaf', {
+        x: { min: 0, max: 1700 }, y: -20, lifespan: 9000, speedY: { min: 30, max: 60 }, speedX: { min: -50, max: -15 },
+        rotate: { start: 0, end: 540 }, alpha: { start: 0.85, end: 0.2 }, scale: { min: 0.7, max: 1.2 }, frequency: 900,
+      }).setScrollFactor(0).setDepth(16);
+    } else {
+      const rays = this.layers.find(l => l.k === 'w2_rays');
+      if (rays) { rays.ts.setBlendMode('ADD'); this.tweens.add({ targets: rays.ts, alpha: 0.45, duration: 4000, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); }
+      this.fireflies = this.add.particles(0, 0, 'dot', {
+        x: { min: 0, max: 1700 }, y: { min: 0, max: 1500 }, lifespan: 4500, speedX: { min: -12, max: 12 }, speedY: { min: -12, max: 8 },
+        scale: { start: 0.25, end: 0.6 }, alpha: { start: 0, end: 1, ease: 'Sine.inOut' }, tint: [0xd7f59a, 0xfff2a8, 0x9fe8ff], frequency: 140, blendMode: 'ADD',
+      }).setScrollFactor(0).setDepth(16);
+    }
+  }
+  spawnFlock() {
+    if (!this.scene.isActive() || this.state === 'won') return;
+    const { width: W } = this.scale; const top = this.layerTop || 0;
+    const dir = Math.random() < 0.5 ? 1 : -1, n = Phaser.Math.Between(3, 6);
+    const y0 = top + Phaser.Math.Between(70, 220) * (this.layerScale || 1), speed = Phaser.Math.Between(55, 95), sc = Phaser.Math.FloatBetween(0.6, 1);
+    for (let i = 0; i < n; i++) {
+      const b = this.add.image(dir > 0 ? -40 - i * 34 : W + 40 + i * 34, y0 + ((i * 17) % 40) - 20, 'bird0')
+        .setScrollFactor(0).setDepth(2.5).setScale(sc * (0.8 + (i % 3) * 0.12)).setAlpha(0.75).setFlipX(dir < 0);
+      const flap = this.time.addEvent({ delay: 140 + i * 9, loop: true, callback: () => b.setTexture(b.texture.key === 'bird0' ? 'bird1' : 'bird0') });
+      this.tweens.add({ targets: b, x: dir > 0 ? W + 80 : -80, y: b.y - Phaser.Math.Between(10, 40), duration: (W + 200 + i * 34) / speed * 1000,
+        onComplete: () => { flap.remove(); b.destroy(); } });
+    }
+  }
+
+  layout() {
+    const { width: W, height: H } = this.scale;
+    this.below = H > WORLD_H ? Math.min(300, (H - WORLD_H) * 0.45) : 0;
+    const camY = WORLD_H + this.below - H;
+    this.cameras.main.setBounds(0, camY, this.L.width, H);
+    const baseY = H - this.below;               // borde inferior de las capas de fondo (en pantalla)
+    // en pantallas verticales las capas crecen para cubrir todo el alto (sin franja vacía de cielo)
+    const layerH = Math.max(WORLD_H, baseY);
+    this.layerTop = baseY - layerH; this.layerScale = layerH / WORLD_H;
+    this.layers.forEach(l => { l.ts.setPosition(0, baseY).setSize(W, layerH); l.ts.tileScaleX = l.ts.tileScaleY = layerH / 540; });
+    this.skyFill.clear();
+    if (this.L.skyFill) this.skyFill.fillGradientStyle(this.L.sky[0], this.L.sky[0], this.L.sky[1], this.L.sky[1], 1).fillRect(0, 0, W, baseY);
+    this.skyFill.fillStyle(0x020606, 1).fillRect(0, baseY - 2, W, H);
+    this.veil.setSize(W, H);
+    this.raysScale = this.layerScale;
+    if (this.leaves) this.leaves.setPosition(0, Math.max(0, this.layerTop - 40));
+    this.hudIcon.setPosition(32, 32); this.hud.setPosition(54, 33);
+    this.pauseBtn.setPosition(W - 34, 34);
+    (this.front || []).forEach(o => o.setVisible(this.below === 0));
+    this.levelCard.setPosition(W / 2, H > W ? this.layerTop + 140 : 70);
+    if (this.touchUI) {
+      const y = this.below > 120 ? H - this.below * 0.5 : H - 80;
+      this.touchUI.left.setPosition(84, y); this.touchUI.right.setPosition(200, y); this.touchUI.jump.setPosition(W - 96, y - 6);
+    }
+  }
+
+  makeTouchControls() {
+    this.input.addPointer(2);
+    const mk = (label, key) => {
+      const c = this.add.container(0, 0).setScrollFactor(0).setDepth(60);
+      const circ = this.add.circle(0, 0, 50, 0x0b1d1f, 0.42).setStrokeStyle(2, 0x9fc7b8, 0.55);
+      const t = this.add.text(0, 0, label, { fontFamily: FONT, fontSize: 26, fontStyle: '800', color: '#d8ebe2' }).setOrigin(0.5);
+      c.add([circ, t]).setSize(110, 110).setInteractive();
+      c.on('pointerdown', () => { this.touch[key] = true; circ.setFillStyle(0x2a5a52, 0.6); });
+      const up = () => { this.touch[key] = false; circ.setFillStyle(0x0b1d1f, 0.42); };
+      c.on('pointerup', up); c.on('pointerout', up);
+      return c;
+    };
+    this.touchUI = { left: mk('◀', 'left'), right: mk('▶', 'right'), jump: mk('▲', 'jump') };
+  }
+
+  updateHud() { this.hud.setText(`${this.maquis} / ${this.maquiTotal}`); }
+  collect(m) {
+    if (!m.active) return;
+    this.sparkle.explode(10, m.x, m.y); if (m.halo) m.halo.destroy(); m.destroy();
+    this.maquis++; this.updateHud();
+    this.tweens.add({ targets: this.hudIcon, scale: 0.55, duration: 90, yoyo: true });
+    playSfx(this, 'click', { volume: 0.35, rate: 1.6 + Math.random() * 0.3 });
+  }
+  die() {
+    if (this.state !== 'play') return;
+    this.state = 'dead';
+    playSfx(this, 'death', { volume: 0.8 });
+    const p = this.player;
+    p.setVelocity(-120 * (p.flipX ? -1 : 1), -600); p.body.checkCollision.none = true;
+    p.setTint(0xff7a7a); p.anims.stop(); p.setFrame(ANIM.fall[0]);
+    this.tweens.add({ targets: p, angle: p.flipX ? 90 : -90, duration: 600 });
+    this.cameras.main.shake(180, 0.006);
+    this.time.delayedCall(900, () => this.openOverlay('dead'));
+  }
+  win() {
+    if (this.state !== 'play') return;
+    this.state = 'won';
+    this.player.setVelocityX(0); this.player.play('idle');
+    if (this.registry.get('musicKey')) { this.sound.removeByKey(this.registry.get('musicKey')); this.registry.set('musicKey', null); }
+    playSfx(this, 'bell', { volume: 0.7 });
+    this.sparkle.explode(40, this.L.goal, GY - 170);
+    let done = []; try { done = JSON.parse(store('rpr-done') || '[]'); } catch (e) {}
+    if (!done.includes(this.levelIndex)) { done.push(this.levelIndex); store('rpr-done', JSON.stringify(done)); }
+    this.time.delayedCall(900, () => this.openOverlay('win'));
+  }
+  openOverlay(mode) {
+    if (mode === 'pause' && this.state !== 'play') return;
+    if (this.scene.isActive('Overlay')) return;
+    this.scene.launch('Overlay', { mode, maquis: this.maquis, total: this.maquiTotal, level: this.levelIndex });
+    this.scene.pause();
+  }
+
+  update(time, dt) {
+    const cam = this.cameras.main;
+    const dts = this.game.loop.delta / 1000;
+    for (const l of this.layers) { l.off += l.drift * dts; l.ts.tilePositionX = (cam.scrollX * l.f + l.off) / l.ts.tileScaleX; }
+    if (this.rayGroups) {
+      const mount = this.layers.find(l => l.k === this.L.rays.layer).ts, k = mount.tileScaleX, W = this.scale.width, ry = this.L.rays.y;
+      this.rayGroups.forEach((g, i) => {
+        let tx = (this.peaks[i] - mount.tilePositionX) % 3840; if (tx < -400) tx += 3840;
+        const sx = tx * k, sy = this.layerTop + ry * k;
+        const vis = sx > -500 && sx < W + 500;
+        g[0].setPosition(sx, sy).setVisible(vis).setScale(k * 0.95);
+        if (!g[1].baseSet) { g[1].setScale(k * 0.9); g[1].baseSet = true; }
+        g[1].setPosition(sx, sy).setVisible(vis);
+        g[2].setPosition(sx, sy + 10).setVisible(vis);
+      });
+    }
+    if (this.rootDefs.length) {
+      const g = this.roots; g.clear(); g.lineStyle(3, this.L.tint ? 0x2a2340 : 0x2c2118, 0.9);
+      const t = time / 1000;
+      for (const r of this.rootDefs) {
+        const sw = Math.sin(t * 1.3 + r.ph) * 5;
+        const c = new Phaser.Curves.QuadraticBezier(new Phaser.Math.Vector2(r.x, r.y), new Phaser.Math.Vector2(r.x + sw * 0.4, r.y + r.len * 0.5), new Phaser.Math.Vector2(r.x + sw, r.y + r.len));
+        c.draw(g, 10);
+      }
+    }
+    if (this.state !== 'play') return;
+    const p = this.player, b = p.body, k = this.keys, s = dt / 1000;
+    const left = k.left.isDown || k.a.isDown || this.touch.left;
+    const right = k.right.isDown || k.d.isDown || this.touch.right;
+    const jumpDown = k.space.isDown || k.up.isDown || k.w.isDown || k.z.isDown || this.touch.jump;
+    // solo "blocked": los overlaps (maquis, espinas, meta) también marcan "touching" y daban saltos infinitos
+    const grounded = b.blocked.down;
+    if (grounded) { this.lastGrounded = time; this.airJumpsLeft = PHYS.airJumps; }
+    if (jumpDown && !this.jumpHeld) this.lastJumpPress = time;
+
+    const dir = (right ? 1 : 0) - (left ? 1 : 0);
+    let vx = b.velocity.x;
+    if (dir !== 0) {
+      if (Math.sign(vx) !== dir) vx += dir * PHYS.decel * s;
+      vx += dir * (grounded ? PHYS.accelGround : PHYS.accelAir) * s;
+      p.setFlipX(dir < 0);
+    } else if (grounded) { const d = PHYS.decel * s; vx = Math.abs(vx) <= d ? 0 : vx - Math.sign(vx) * d; }
+    else vx *= 0.985;
+    b.setVelocityX(Phaser.Math.Clamp(vx, -PHYS.maxRun, PHYS.maxRun));
+
+    if (time - this.lastJumpPress < PHYS.bufferMs && time - this.lastGrounded < PHYS.coyoteMs) {
+      b.setVelocityY(-PHYS.jumpVel); this.lastJumpPress = -1000; this.lastGrounded = -1000;
+      playSfx(this, Math.random() < 0.5 ? 'jump1' : 'jump2', { volume: 0.55 });
+      this.dust.explode(6, p.x, p.y + 88);
+    } else if (jumpDown && !this.jumpHeld && !grounded && time - this.lastGrounded >= PHYS.coyoteMs && this.airJumpsLeft > 0) {
+      this.airJumpsLeft--; b.setVelocityY(-PHYS.airJumpVel); this.lastJumpPress = -1000;
+      playSfx(this, 'jump2', { volume: 0.5, rate: 1.2 });
+      this.ring.setPosition(p.x, p.y + 70).setScale(0.3).setAlpha(0.9);
+      this.tweens.add({ targets: this.ring, scale: 1.3, alpha: 0, duration: 320, ease: 'Cubic.out' });
+      this.sparkle.explode(8, p.x, p.y + 60);
+      this.tweens.add({ targets: p, scaleX: 0.8, scaleY: 0.99, duration: 90, yoyo: true, onComplete: () => p.setScale(0.9) });
+    }
+    if (!jumpDown && this.jumpHeld && b.velocity.y < -200) b.setVelocityY(b.velocity.y * PHYS.jumpCut);
+    this.jumpHeld = jumpDown;
+
+    if (grounded && !this.wasGrounded) { this.dust.explode(8, p.x, p.y + 90); playSfx(this, 'step', { volume: 0.5 }); }
+    this.wasGrounded = grounded;
+
+    if (!grounded) p.play(b.velocity.y < 0 ? 'jump' : 'fall', true);
+    else if (Math.abs(b.velocity.x) > 40) {
+      p.play('run', true);
+      p.anims.timeScale = Phaser.Math.Clamp(Math.abs(b.velocity.x) / PHYS.maxRun, 0.55, 1);
+      this.stepT -= dt;
+      if (this.stepT <= 0) { playSfx(this, 'step', { volume: 0.22, rate: 0.9 + Math.random() * 0.2 }); this.stepT = 300; }
+    } else p.play('idle', true);
+
+    if (p.y > WORLD_H + 220) this.die();
+  }
+}
+
+// =====================================================
+// Pausa / Derrota / Victoria: el juego se desenfoca, entra el follaje en parallax y aparece el cuadro de madera.
+class Overlay extends Phaser.Scene {
+  constructor() { super('Overlay'); }
+  create(data) {
+    this.data_ = data;
+    const { mode } = data;
+    const { width: W, height: H } = this.scale;
+    const instant = !!data.instant, D = instant ? 0 : 1;
+    this.closing = false;
+    const gameCam = this.scene.get('Game').cameras.main;
+    this.gameCam = gameCam;
+    if (gameCam.postFX) {
+      this.blur = gameCam.postFX.addBlur(1, 2, 2, instant ? 1.6 : 0);
+      if (!instant) this.tweens.add({ targets: this.blur, strength: 1.6, duration: 380, ease: 'Sine.out' });
+    }
+    this.events.once('shutdown', () => { if (this.blur && gameCam.postFX) gameCam.postFX.remove(this.blur); });
+    // Especificación UI: Derrota #080202 80% + blur · Victoria #010813 80% + blur
+    const tint = mode === 'dead' ? 0x080202 : mode === 'win' ? 0x010813 : 0x061214;
+    const shadeA = mode === 'pause' ? 0.42 : 0.8;
+    this.shade = this.add.rectangle(0, 0, W, H, tint, instant ? shadeA : 0).setOrigin(0);
+    if (!instant) this.tweens.add({ targets: this.shade, fillAlpha: shadeA, duration: 300 });
+
+    // Follaje en parallax: cada capa entra desde el costado con distinta distancia
+    // Follaje: siempre cubre todo el alto; si es muy ancho para la pantalla se corre hacia afuera (máx. 40% por lado)
+    const s = H / 760;
+    const portrait = H > W;
+    const defs = mode !== 'pause' ? [] : [ // [clave, lado, desplazamiento de entrada]
+      ['fol_0398', -1, 90], ['fol_0401', 1, 90],
+      ['fol_0397', -1, 170], ['fol_0400', 1, 170],
+      ['fol_0396', -1, 280], ['fol_0399', 1, 280],
+    ];
+    this.foliage = defs.map(([k, side, off], i) => {
+      const img = this.add.image(0, 0, k).setScale(s).setOrigin(side < 0 ? 0 : 1, 0);
+      const extra = Math.max(0, img.displayWidth - W * (portrait ? 0.34 : 0.4));
+      const x = side < 0 ? -extra : W + extra;
+      img.setPosition(x + side * off * D * s, 0).setAlpha(instant ? 1 : 0);
+      if (!instant) this.tweens.add({ targets: img, x, alpha: 1, duration: 520 + i * 40, delay: 60 * Math.floor(i / 2), ease: 'Cubic.out' });
+      this.tweens.add({ targets: img, x: x + side * -6, duration: 2800 + i * 300, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 700 });
+      img.side = side; img.off = off * s;
+      return img;
+    });
+
+    const cx = W / 2;
+    let items = [], buttons;
+    if (mode === 'win') {
+      const fs = Math.min(W / 1280, H / 720) * (portrait ? 1.0 : 0.92);
+      this.board = this.add.image(cx, H / 2, 'victory_frame').setScale(portrait ? W * 0.98 / 1280 : fs);
+      const bh = this.board.displayHeight;
+      const top = H / 2 - bh / 2;
+      const title = this.add.image(cx, top + bh * 0.3, 'victoria_titulo').setScale(this.board.scale * 0.68);
+      const next = data.level < LEVELS.length - 1;
+      const done = this.add.text(cx, top + bh * 0.5, `${data.maquis} / ${data.total} maquis`, { fontFamily: FONT, fontSize: 22, fontStyle: '700', color: '#e9d2b0' }).setOrigin(0.5).setShadow(0, 2, '#000', 6);
+      const sub = next ? null : this.add.text(cx, top + bh * 0.5 + 30, '¡Completaste los niveles del prototipo!', { fontFamily: FONT, fontSize: 16, color: '#cfe0d6' }).setOrigin(0.5);
+      items = [title, done, sub].filter(Boolean);
+      buttons = [...(next ? [{ id: 'next', label: 'Siguiente nivel' }] : []), { id: 'restart', label: 'Repetir nivel' }, { id: 'exit', label: 'Menú principal' }];
+      this.btnY = top + bh * (next ? 0.6 : 0.64); this.btnGap = 46;
+      title.setAlpha(0).setScale(title.scale * 0.85);
+      this.tweens.add({ targets: title, alpha: 1, scale: title.scale / 0.85, duration: 520, ease: 'Back.out', delay: 200 * D });
+    } else if (mode === 'dead') {
+      this.board = this.add.image(cx, H / 2, 'defeat_frame');
+      if (portrait) this.board.setDisplaySize(W * 0.96, Math.min(H * 0.62, W * 0.96 * 1.2)); else this.board.setDisplaySize(W * 0.96, H * 0.94);
+      const bh = this.board.displayHeight, top = H / 2 - bh / 2;
+      const ts = Math.min(1, W * 0.6 / 417);
+      const title = this.add.image(cx, H / 2 - Math.min(90, bh * 0.2), 'defeat_title').setScale(ts);
+      items = [title];
+      buttons = [{ id: 'restart', label: 'Volver a intentar' }, { id: 'exit', label: 'Menú principal' }];
+      this.btnY = title.y + 80; this.btnGap = 50;
+      const sx = title.scaleX; title.setAlpha(0).setScale(sx * 1.12, sx);
+      this.tweens.add({ targets: title, alpha: 1, scaleX: sx, duration: 480, ease: 'Cubic.out', delay: 220 * D });
+    } else {
+      const bs = portrait ? Math.min(1.1, W * 0.9 / 606, H * 0.5 / 480) : Math.min(1, W * 0.6 / 606, H * 0.7 / 480);
+      this.board = this.add.image(cx, H / 2 + 6, 'board').setScale(bs);
+      const bh = this.board.displayHeight, top = this.board.y - bh / 2;
+      let title;
+      if (mode === 'pause') title = this.add.image(cx, top + bh * 0.25, 'pausa_title').setScale(bs);
+      else title = this.add.image(cx, top + bh * 0.25, 'perdiste_titulo').setScale(bs * 0.5);
+      items = [title];
+      buttons = mode === 'pause'
+        ? [{ id: 'resume', label: 'Reanudar' }, { id: 'restart', label: 'Reiniciar' }, { id: 'exit', label: 'Menú principal' }]
+        : [{ id: 'restart', label: 'Volver a intentar' }, { id: 'exit', label: 'Menú principal' }];
+      this.btnY = top + bh * 0.47; this.btnGap = 48 * Math.max(0.85, bs);
+      // el título se "cierra" desde un espaciado más abierto
+      const sx = title.scaleX; title.setAlpha(0).setScale(sx * 1.12, title.scaleY);
+      this.tweens.add({ targets: title, alpha: 1, scaleX: sx, duration: 480, ease: 'Cubic.out', delay: 220 * D });
+      if (mode === 'pause') {
+        const back = () => this.close('resume');
+        this.input.keyboard.once('keydown-ESC', back); this.input.keyboard.once('keydown-P', back);
+      }
+    }
+    this.items = items;
+    // el cuadro aparece y se asienta
+    const bsx = this.board.scaleX, bsy = this.board.scaleY;
+    if (!instant) {
+      this.board.setAlpha(0).setScale(bsx * 0.94, bsy * 0.94); this.board.y += 18;
+      this.tweens.add({ targets: this.board, alpha: 1, scaleX: bsx, scaleY: bsy, y: this.board.y - 18, duration: 460, ease: 'Back.out', delay: 120 });
+      items.slice(1).forEach(o => { o.setAlpha(0); this.tweens.add({ targets: o, alpha: 1, duration: 360, delay: 380 }); });
+    }
+    this.group = new ButtonGroup(this, buttons, id => this.close(id), { size: portrait ? 24 : 21 });
+    this.group.layout(cx, this.btnY, portrait ? Math.max(this.btnGap, 56) : this.btnGap);
+    if (!instant) this.group.intro(300);
+    onResize(this, () => { const d = { ...this.data_, instant: true }; this.scene.restart(d); });
+  }
+  close(id) {
+    if (this.closing) return; this.closing = true;
+    const lvl = this.data_.level;
+    const finish = () => {
+      if (id === 'resume') { this.scene.resume('Game'); this.scene.stop(); return; }
+      this.scene.stop('Game');
+      if (id === 'exit') this.scene.start('Menu');
+      else this.scene.start('Game', { level: id === 'next' ? lvl + 1 : lvl });
+    };
+    this.group.done = true; this.group.outro();
+    this.tweens.add({ targets: [this.board, ...this.items], alpha: 0, duration: 200 });
+    this.tweens.add({ targets: this.board, scaleX: this.board.scaleX * 0.96, scaleY: this.board.scaleY * 0.96, duration: 200 });
+    this.foliage.forEach(f => { this.tweens.killTweensOf(f); this.tweens.add({ targets: f, x: f.x + f.side * f.off, alpha: 0, duration: 260, ease: 'Cubic.in' }); });
+    if (this.blur) this.tweens.add({ targets: this.blur, strength: 0, duration: 260 });
+    this.tweens.add({ targets: this.shade, fillAlpha: id === 'resume' ? 0 : 1, duration: 280, onComplete: finish });
+  }
+}
+
+// =====================================================
+const size = computeSize();
+const game = window.__rpr = new Phaser.Game({
+  type: Phaser.AUTO, parent: 'game', width: size.W, height: size.H, backgroundColor: '#050d0f',
+  physics: { default: 'arcade', arcade: { debug: false } },
+  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+  input: { activePointers: 3 }, render: { antialias: true },
+  scene: [Preload, Menu, Game, Overlay],
+});
+let rt;
+window.addEventListener('resize', () => {
+  clearTimeout(rt);
+  rt = setTimeout(() => { const s = computeSize(); if (s.W !== game.scale.gameSize.width || s.H !== game.scale.gameSize.height) game.scale.setGameSize(s.W, s.H); }, 150);
+});
+}
