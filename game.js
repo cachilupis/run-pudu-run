@@ -234,7 +234,7 @@ class Preload extends Phaser.Scene {
     ['g_mid','g_edgeL','g_edgeR','g_mid_ext','g_edgeL_ext','g_edgeR_ext','pillar','pillar_ext','island','block_a','block_b','block_c',
      'stump','fern','bush_big','bush_s','tuft_a','tuft_b','tuft_c','spikes_a','spikes_b','spike_c','spike_d',
      'board','pausa_title','pill','maqui','logo','defeat_frame','defeat_title','rays_a','rays_b',
-     'cover_shadow','fg_fern','fg_bush','fg_0396','fg_0399','fg_0397',
+     'cover_shadow','fg_fern','fg_bush','fg_0396','fg_0399','fg_0397','soft_bush','soft_fern',
      'fol_0396','fol_0397','fol_0398','fol_0399','fol_0400','fol_0401']
       .forEach(k => this.load.image(k, A + k + '.png'));
     this.load.spritesheet('pudu', A + 'pudu_run.png', { frameWidth: 177, frameHeight: 208 });
@@ -305,8 +305,31 @@ class Menu extends Phaser.Scene {
       blendMode: 'ADD',
     });
     // sombra para separar la ilustración del fondo
-    this.add.image(artX + 8 * artScale, artTop + 18 * artScale - 80 * artScale, 'cover_shadow').setOrigin(0.5, 0).setScale(artScale * 2).setAlpha(0.6);
+    this.add.image(artX + 8 * artScale, artTop + 18 * artScale - 80 * artScale, 'cover_shadow').setOrigin(0.5, 0).setScale(artScale * 2).setAlpha(0.35);
+    // Follaje detrás de la ilustración: helechos y arbustos del juego asomando por los bordes, con leve vaivén
+    const aw = 620 * artScale, ah = 900 * artScale, aL = artX - aw / 2, aR = artX + aw / 2, aB = artTop + ah;
+    const leaf = (key, x, y, sc, ox, oy, tint, flip, rot = 0) => {
+      const o = this.add.image(x, y, key).setOrigin(ox, oy).setScale(sc * artScale).setTint(tint).setFlipX(!!flip).setAngle(rot);
+      this.tweens.add({ targets: o, angle: rot + (flip ? -1.5 : 1.5), duration: 2600 + Math.random() * 1800, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      return o;
+    };
+    const deep = 0x1f4148, mid = 0x2f5e64, lit = 0x4f8a86;
+    leaf('soft_bush', aL + aw * 0.05, aB + 10 * artScale, 2.3, 0.5, 1, mid, false);
+    leaf('soft_bush', aR - aw * 0.02, aB + 14 * artScale, 2.1, 0.5, 1, mid, true);
+    // helechos que asoman por los costados (anclados por el tallo, rotados hacia afuera)
+    leaf('soft_fern', aL + aw * 0.06, artTop + ah * 0.32, 1.5, 0.5, 1, deep, false, -42);
+    leaf('soft_fern', aR - aw * 0.06, artTop + ah * 0.26, 1.4, 0.5, 1, deep, true, 40);
+    leaf('soft_fern', aL + aw * 0.1, artTop + ah * 0.12, 1.2, 0.5, 1, deep, false, -28);
+    leaf('soft_fern', aR - aw * 0.08, artTop + ah * 0.08, 1.15, 0.5, 1, deep, true, 30);
+    leaf('soft_fern', aR + aw * 0.0, artTop + ah * 0.72, 1.6, 0.5, 1, mid, true, 38);
+    leaf('soft_fern', aL - aw * 0.02, artTop + ah * 0.55, 1.9, 0.5, 1, lit, false, -18);
+    leaf('soft_fern', aR + aw * 0.02, artTop + ah * 0.42, 1.7, 0.5, 1, lit, true, 16);
     const art = this.add.image(artX, artTop, 'cover_art').setOrigin(0.5, 0).setScale(artScale);
+    // sombra suave en la base para fundir arbustos e ilustración con el suelo
+    this.add.image(artX, aB + 10 * artScale, 'glow').setTint(0x000000).setAlpha(0.55).setScale(aw / 150, 0.5 * artScale).setBlendMode(Phaser.BlendModes.MULTIPLY);
+    // helechos delante, en la base, para asentar la ilustración en la escena
+    leaf('soft_fern', aL + aw * 0.18, aB + 18 * artScale, 1.6, 0.5, 1, 0x16323a, false);
+    leaf('soft_fern', aR - aw * 0.2, aB + 22 * artScale, 1.4, 0.5, 1, 0x16323a, true);
     if (art.preFX) { art.preFX.addColorMatrix().contrast(0.12).saturate(0.08); }
     art.setAlpha(0); art.y += 20;
     this.tweens.add({ targets: art, alpha: 1, y: artTop, duration: 900, ease: 'Cubic.out' });
