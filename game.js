@@ -117,6 +117,15 @@ function toggleMute(scene) {
   else startMusic(scene, scene.registry.get('wantMusic') || 'music', scene.registry.get('wantAmb') || 'birds');
   return m;
 }
+// Escala de UI: 1 unidad ≈ 1 px CSS real. En celular vertical el lienzo lógico (720 px de ancho)
+// se muestra a ~390 px, así que sin esto los textos se verían a la mitad de tamaño.
+function uiK(scene) {
+  const d = scene.scale.displaySize.width || window.innerWidth;
+  return Phaser.Math.Clamp(scene.scale.gameSize.width / d, 0.8, 2.2);
+}
+// Tokens de UI (en px CSS): tamaños consistentes en todas las pantallas
+const UIT = { btn: 18, btnGap: 46, small: 12, hud: 16, title: 0.62, touch: 34, touchJump: 40 };
+const GOLD = '#c9a46c', CREAM = '#e6d3b1';
 function onResize(scene, fn) {
   scene.scale.on('resize', fn, scene);
   scene.events.once('shutdown', () => scene.scale.off('resize', fn, scene));
@@ -126,20 +135,26 @@ function onResize(scene, fn) {
 class TextButton {
   constructor(scene, label, onPick, size = 21) {
     this.scene = scene; this.onPick = onPick;
-    this.pill = scene.add.nineslice(0, 0, 'pill', null, 200, 63, 48, 48, 0, 0).setAlpha(0).setScale(0.82);
-    this.txt = scene.add.text(0, 0, label, { fontFamily: FONT, fontSize: size, fontStyle: '700', color: '#e6d3b1' })
+    this.k = 0.82 * size / 21;                       // la píldora crece con la tipografía
+    this.pill = scene.add.nineslice(0, 0, 'pill', null, 200, 63, 48, 48, 0, 0).setAlpha(0).setScale(this.k);
+    this.txt = scene.add.text(0, 0, label, { fontFamily: FONT, fontSize: Math.round(size), fontStyle: '700', color: CREAM })
       .setOrigin(0.5).setShadow(0, 2, '#000', 4);
-    this.pill.setSize(Math.max(200, this.txt.width / 0.82 + 90), 63);
-    this.zone = scene.add.zone(0, 0, this.pill.width * 0.82, 50).setInteractive({ useHandCursor: true });
+    this.zone = scene.add.zone(0, 0, 10, 10).setInteractive({ useHandCursor: true });
+    this.minH = 44 * uiK(scene);                     // área táctil mínima de 44 px reales
+    this.setLabel(label);
     this.parts = [this.pill, this.txt];
   }
-  setLabel(l) { this.txt.setText(l); this.pill.setSize(Math.max(200, this.txt.width / 0.82 + 90), 63); this.zone.setSize(this.pill.width * 0.82, 50); }
+  setLabel(l) {
+    this.txt.setText(l);
+    this.pill.setSize(Math.max(170, this.txt.width / this.k + 84), 63);
+    this.zone.setSize(this.pill.width * this.k, Math.max(this.minH, 63 * this.k));
+  }
   setPos(x, y) { this.x = x; this.y = y; [this.pill, this.txt, this.zone].forEach(o => o.setPosition(x, y)); return this; }
   setDepth(d) { [this.pill, this.txt].forEach(o => o.setDepth(d)); this.zone.setDepth(d + 1); return this; }
   hover(on, instant) {
     const s = this.scene;
     s.tweens.killTweensOf(this.pill);
-    this.txt.setColor(on ? '#ffffff' : '#e6d3b1');
+    this.txt.setColor(on ? '#ffffff' : CREAM);
     if (instant) this.pill.setAlpha(on ? 1 : 0);
     else s.tweens.add({ targets: this.pill, alpha: on ? 1 : 0, duration: 180, ease: 'Sine.out' });
   }
@@ -188,7 +203,7 @@ class ButtonGroup {
     playSfx(this.scene, 'click', { volume: 0.5 });
     if (b.id === 'toggle' || b.keepOpen) { this.onPick(b.id, b); return; }
     this.done = true;
-    this.scene.tweens.add({ targets: b.pill, scaleX: 0.76, scaleY: 0.76, duration: 70, yoyo: true, onComplete: () => this.onPick(b.id, b) });
+    this.scene.tweens.add({ targets: b.pill, scaleX: b.k * 0.93, scaleY: b.k * 0.93, duration: 70, yoyo: true, onComplete: () => this.onPick(b.id, b) });
   }
   destroy() {
     const k = this.scene.input.keyboard;
@@ -256,13 +271,14 @@ class Menu extends Phaser.Scene {
   create(data = {}) {
     const { width: W, height: H } = this.scale;
     const portrait = H > W;
+    const U = this.U = uiK(this);
     this.registry.set('wantMusic', 'music'); this.registry.set('wantAmb', 'birds');
     if (!data.instant) this.cameras.main.fadeIn(450, 0, 0, 0);
     // Fondo oscuro con degradado y halo detrás de la ilustración
     const artX = portrait ? W / 2 : W * 0.68;
     // Vertical: ilustración + logo + botones deben caber sin superponerse con la ayuda inferior
     const pLogoS = Math.min(0.75, W * 0.62 / 560, H * 0.22 / 501);
-    const pLogoH = 501 * pLogoS, avail = H - (3 * 58 + 34) - 56 - 16;
+    const pLogoH = 501 * pLogoS, avail = H - (4 * UIT.btnGap * U + 20 * U) - 40 * U - 16;
     const artScale = portrait ? Math.min(W * 0.9 / 620, (avail - pLogoH * 0.55) / 900) : Math.min(H * 0.94 / 900, W * 0.5 / 620);
     const artTop = portrait ? 16 + Math.max(0, (avail - (900 * artScale + pLogoH * 0.55)) / 2) : H - 900 * artScale;
     // Fondo: el mismo bosque del juego en parallax lento, oscurecido para que la ilustración y el logo destaquen
@@ -331,6 +347,16 @@ class Menu extends Phaser.Scene {
     leaf('soft_fern', aL + aw * 0.18, aB + 18 * artScale, 1.6, 0.5, 1, 0x16323a, false);
     leaf('soft_fern', aR - aw * 0.2, aB + 22 * artScale, 1.4, 0.5, 1, 0x16323a, true);
     if (art.preFX) { art.preFX.addColorMatrix().contrast(0.12).saturate(0.08); }
+    // neblina baja que pasa por delante de la base: integra la ilustración con el paisaje
+    for (let i = 0; i < 2; i++) {
+      const f = this.add.image(artX - aw * 0.3 + i * aw * 0.6, aB - ah * 0.04, 'glow').setTint(0x2c5560).setAlpha(0.35)
+        .setScale(aw / 180, ah / 1400);
+      this.tweens.add({ targets: f, x: f.x + aw * 0.12 * (i ? -1 : 1), alpha: 0.5, duration: 6000 + i * 1800, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    }
+    this.add.particles(0, 0, 'dot', {
+      x: { min: aL, max: aR }, y: { min: artTop + ah * 0.4, max: aB }, lifespan: 4200, speedY: { min: -18, max: -6 }, speedX: { min: -10, max: 10 },
+      scale: { start: 0.45, end: 0 }, alpha: { start: 0, end: 1, ease: 'Sine.inOut' }, tint: [0xd7f59a, 0xfff2a8], frequency: 420, blendMode: 'ADD',
+    });
     art.setAlpha(0); art.y += 20;
     this.tweens.add({ targets: art, alpha: 1, y: artTop, duration: 900, ease: 'Cubic.out' });
     this.tweens.add({ targets: art, y: artTop - 6, duration: 4200, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: 900 });
@@ -341,45 +367,77 @@ class Menu extends Phaser.Scene {
     const logoY = portrait ? artTop + 900 * artScale + pLogoH * 0.05 : H * 0.3;
     const logo = this.add.image(colX, logoY, 'logo').setScale(logoS * 0.85).setAlpha(0);
     this.tweens.add({ targets: logo, alpha: 1, scale: logoS, duration: 700, delay: 250, ease: 'Back.out' });
-    this.btnY = portrait ? logoY + pLogoH * 0.5 + 34 : H * 0.62;
+    this.btnY = portrait ? logoY + pLogoH * 0.5 + 28 * U : logoY + 501 * logoS * 0.5 + 34 * U;
     this.portrait = portrait;
     this.colX = colX;
 
-    const hint = this.add.text(colX, H - (portrait ? 26 : 30),
+    const hint = this.add.text(colX, H - 22 * U,
       this.sys.game.device.input.touch ? 'Toca dos veces ▲ para el doble salto' : '← →  correr    espacio  saltar (x2 en el aire)    esc  pausa',
-      { fontFamily: FONT, fontSize: 14, color: '#9fbdb2' }).setOrigin(0.5).setAlpha(0);
+      { fontFamily: FONT, fontSize: Math.round(UIT.small * U), color: '#9fbdb2' }).setOrigin(0.5).setAlpha(0);
+    this.hint = hint;
     this.tweens.add({ targets: hint, alpha: 0.8, duration: 600, delay: 900 });
     this.input.keyboard.on('keydown-M', () => this.refreshMain());
+    this.panel = [];
     this.showMain(data.instant ? 0 : 450);
     startMusic(this, 'music', 'birds');
     onResize(this, () => this.scene.restart({ instant: true }));
   }
+  // ---- Navegación del menú: principal / niveles / opciones / créditos ----
+  clearPanel() { if (this.group) { this.group.destroy(); this.group = null; } (this.panel || []).forEach(o => o.destroy()); this.panel = []; }
+  btnOpts() { return { size: UIT.btn * this.U }; }
+  place(group, delay = 0) { group.layout(this.colX, this.btnY, UIT.btnGap * this.U); group.intro(delay); }
   showMain(delay = 0) {
-    if (this.group) this.group.destroy();
-    const muted = this.registry.get('muted');
+    this.clearPanel();
     this.group = new ButtonGroup(this, [
       { id: 'play', label: 'Nueva partida' },
       { id: 'levels', label: 'Elegir nivel' },
-      { id: 'toggle', label: muted ? 'Sonido: no' : 'Sonido: sí' },
-    ], (id, b) => {
-      if (id === 'play') this.startLevel(0);
-      else if (id === 'levels') this.showLevels();
-      else { const m = toggleMute(this); b.setLabel(m ? 'Sonido: no' : 'Sonido: sí'); }
-    }, { size: this.portrait ? 24 : 21 });
-    this.group.layout(this.colX, this.btnY, this.portrait ? 58 : 50);
-    this.group.intro(delay);
+      { id: 'options', label: 'Opciones' },
+    ], id => { if (id === 'play') this.startLevel(0); else if (id === 'levels') this.showLevels(); else this.showOptions(); }, this.btnOpts());
+    this.place(this.group, delay);
   }
-  refreshMain() { toggleMute(this); this.showMain(); }
+  refreshMain() { toggleMute(this); if (this.view === 'options') this.showOptions(); }
   update(t, dt) { (this.menuLayers || []).forEach(l => { l.tilePositionX += l.sp * dt / 1000 / l.tileScaleX; }); }
   showLevels() {
-    this.group.destroy();
+    this.clearPanel(); this.view = 'levels';
     let done = []; try { done = JSON.parse(store('rpr-done') || '[]'); } catch (e) {}
     this.group = new ButtonGroup(this, [
       ...LEVELS.map((l, i) => ({ id: 'L' + i, label: l.name + (done.includes(i) ? '  ✓' : '') })),
       { id: 'back', label: 'Volver' },
-    ], id => { if (id === 'back') this.showMain(); else this.startLevel(+id.slice(1)); }, { size: this.portrait ? 24 : 21 });
-    this.group.layout(this.colX, this.btnY, this.portrait ? 58 : 50);
-    this.group.intro(0);
+    ], id => { if (id === 'back') this.showMain(); else this.startLevel(+id.slice(1)); }, this.btnOpts());
+    this.place(this.group);
+  }
+  showOptions() {
+    this.clearPanel(); this.view = 'options';
+    const fsOn = () => this.scale.isFullscreen;
+    const label = { sound: () => this.registry.get('muted') ? 'Sonido: no' : 'Sonido: sí', fs: () => fsOn() ? 'Pantalla completa: sí' : 'Pantalla completa: no' };
+    const defs = [{ id: 'sound', label: label.sound() }];
+    if (this.scale.fullscreenAvailable) defs.push({ id: 'fs', label: label.fs() });
+    defs.push({ id: 'credits', label: 'Créditos' }, { id: 'back', label: 'Volver' });
+    this.group = new ButtonGroup(this, defs, (id, b) => {
+      if (id === 'sound') { toggleMute(this); b.setLabel(label.sound()); }
+      else if (id === 'fs') { try { fsOn() ? this.scale.stopFullscreen() : this.scale.startFullscreen(); } catch (e) {} this.time.delayedCall(250, () => b.setLabel(label.fs())); }
+      else if (id === 'credits') this.showCredits();
+      else this.showMain();
+    }, this.btnOpts());
+    this.group.items.forEach(b => { if (b.id === 'sound' || b.id === 'fs') b.keepOpen = true; });
+    this.place(this.group);
+  }
+  // Créditos según el diseño de la carpeta UI: "‹ Créditos" y la lista en dorado
+  showCredits() {
+    this.clearPanel(); this.view = 'credits';
+    const U = this.U, x = this.colX, y0 = this.btnY - 6 * U;
+    const people = [['Vugx', 'Programación'], ['Felipe Alvarado', 'Música y sonidos'], ['Martín Pizarro', 'Arte'], ['Cakyluv', 'Arte'], ['Michael Orellana', 'Arte e ilustración']];
+    this.group = new ButtonGroup(this, [{ id: 'back', label: '‹  Créditos' }], () => this.showOptions(), this.btnOpts());
+    this.group.layout(x, y0, 0); this.group.intro(0);
+    const gap = 30 * U;
+    people.forEach(([n, r], i) => {
+      const t = this.add.text(x, y0 + 46 * U + i * gap, `${n} · ${r}`, { fontFamily: FONT, fontSize: Math.round(16 * U), fontStyle: '700', color: GOLD })
+        .setOrigin(0.5).setShadow(0, 2, '#000', 4).setAlpha(0);
+      this.tweens.add({ targets: t, alpha: 1, duration: 380, delay: 80 + i * 70 });
+      this.panel.push(t);
+    });
+    const esc = () => { if (this.view === 'credits') this.showOptions(); };
+    this.input.keyboard.once('keydown-ESC', esc);
   }
   startLevel(i) {
     this.cameras.main.fadeOut(350, 0, 0, 0, (c, p) => { if (p === 1) this.scene.start('Game', { level: i }); });
@@ -536,15 +594,17 @@ class Game extends Phaser.Scene {
     this.sparkle = this.add.particles(0, 0, 'dot', { speed: { min: 60, max: 180 }, lifespan: 450, scale: { start: 1, end: 0 }, tint: [0x9fd0ff, 0xffffff, 0x5a6fd6], emitting: false }).setDepth(21);
     this.ring = this.add.ellipse(0, 0, 90, 26).setStrokeStyle(3, 0xcfe6da, 1).setAlpha(0).setDepth(19);
 
-    // HUD
-    this.hudIcon = this.add.image(0, 0, 'maqui').setScrollFactor(0).setScale(0.42).setDepth(50);
-    this.hud = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: 20, fontStyle: '700', color: '#eef4ee' })
+    // HUD (a escala de UI: mismo tamaño real en escritorio y celular)
+    const U = this.U = uiK(this);
+    this.hudPlate = this.add.nineslice(0, 0, 'pill', null, 150, 63, 48, 48, 0, 0).setOrigin(0, 0.5).setScale(0.62 * U).setScrollFactor(0).setDepth(49).setAlpha(0.85);
+    this.hudIcon = this.add.image(0, 0, 'maqui').setScrollFactor(0).setScale(0.34 * U).setDepth(50);
+    this.hud = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: Math.round(UIT.hud * U), fontStyle: '700', color: CREAM })
       .setOrigin(0, 0.5).setScrollFactor(0).setDepth(50).setShadow(0, 2, '#000', 5);
     this.pauseBtn = this.add.container(0, 0).setScrollFactor(0).setDepth(50);
-    const pb = this.add.circle(0, 0, 20, 0x0b1d1f, 0.45).setStrokeStyle(1.5, 0xcfe6da, 0.6);
-    const bars = this.add.graphics(); bars.fillStyle(0xeef4ee, 1).fillRoundedRect(-7, -8, 5, 16, 1.5).fillRoundedRect(2, -8, 5, 16, 1.5);
-    this.pauseBtn.add([pb, bars]).setSize(44, 44).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.openOverlay('pause'));
-    this.levelCard = this.add.text(0, 0, L.name, { fontFamily: FONT, fontSize: 22, fontStyle: '700', color: '#f3ead8' })
+    const pb = this.add.circle(0, 0, 19, 0x0b1d1f, 0.7).setStrokeStyle(1.5, 0xc9a46c, 0.85);
+    const bars = this.add.graphics(); bars.fillStyle(0xe6d3b1, 1).fillRoundedRect(-6, -7, 4, 14, 1.5).fillRoundedRect(2, -7, 4, 14, 1.5);
+    this.pauseBtn.add([pb, bars]).setScale(U).setSize(48, 48).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.openOverlay('pause'));
+    this.levelCard = this.add.text(0, 0, L.name, { fontFamily: FONT, fontSize: Math.round(18 * U), fontStyle: '700', color: '#f3ead8' })
       .setOrigin(0.5).setScrollFactor(0).setDepth(50).setShadow(0, 2, '#000', 8).setAlpha(0);
     this.tweens.add({ targets: this.levelCard, alpha: 1, duration: 500, delay: 300, hold: 1800, yoyo: true });
     this.updateHud();
@@ -640,37 +700,62 @@ class Game extends Phaser.Scene {
     this.veil.setSize(W, H);
     this.raysScale = this.layerScale;
     if (this.leaves) this.leaves.setPosition(0, Math.max(0, this.layerTop - 40));
-    this.hudIcon.setPosition(32, 32); this.hud.setPosition(54, 33);
-    this.pauseBtn.setPosition(W - 34, 34);
+    const U = this.U, m = 18 * U, cy = m + 18 * U;
+    this.hudPlate.setPosition(m - 6 * U, cy); this.hudPlate.setSize((this.hud.width + 52 * U) / (0.62 * U), 63);
+    this.hudIcon.setPosition(m + 14 * U, cy); this.hud.setPosition(m + 30 * U, cy + 1);
+    this.pauseBtn.setPosition(W - m - 18 * U, cy);
     (this.front || []).forEach(o => o.setVisible(this.below === 0));
-    this.levelCard.setPosition(W / 2, H > W ? this.layerTop + 140 : 70);
+    this.levelCard.setPosition(W / 2, cy + 44 * U);
     if (this.touchUI) {
-      const y = this.below > 120 ? H - this.below * 0.5 : H - 80;
-      this.touchUI.left.setPosition(84, y); this.touchUI.right.setPosition(200, y); this.touchUI.jump.setPosition(W - 96, y - 6);
+      // zona de pulgares: izquierda = mover, derecha = saltar. En vertical van en la franja de tierra bajo el suelo
+      const r = UIT.touch * U, rj = UIT.touchJump * U, mx = 22 * U + r;
+      const y = this.below > r * 2.4 ? H - this.below * 0.5 : H - 22 * U - rj;
+      this.touchUI.left.setPosition(mx, y); this.touchUI.right.setPosition(mx + r * 2 + 16 * U, y); this.touchUI.jump.setPosition(W - 22 * U - rj, y - (rj - r) * 0.5);
     }
   }
 
+  // Controles táctiles con el lenguaje visual de la UI (disco oscuro + aro dorado + íconos crema).
+  // Se leen por posición de cada dedo en cada frame: puedes deslizar de ◀ a ▶ sin levantar el pulgar.
   makeTouchControls() {
-    this.input.addPointer(2);
-    const mk = (label, key) => {
+    this.input.addPointer(3);
+    const U = this.U;
+    const mk = (key, r, draw) => {
       const c = this.add.container(0, 0).setScrollFactor(0).setDepth(60);
-      const circ = this.add.circle(0, 0, 50, 0x0b1d1f, 0.42).setStrokeStyle(2, 0x9fc7b8, 0.55);
-      const t = this.add.text(0, 0, label, { fontFamily: FONT, fontSize: 26, fontStyle: '800', color: '#d8ebe2' }).setOrigin(0.5);
-      c.add([circ, t]).setSize(110, 110).setInteractive();
-      c.on('pointerdown', () => { this.touch[key] = true; circ.setFillStyle(0x2a5a52, 0.6); });
-      const up = () => { this.touch[key] = false; circ.setFillStyle(0x0b1d1f, 0.42); };
-      c.on('pointerup', up); c.on('pointerout', up);
+      const disc = this.add.circle(0, 0, r, 0x0b1d1f, 0.55).setStrokeStyle(2 * U, 0xc9a46c, 0.75);
+      const ic = this.add.graphics(); draw(ic, r);
+      c.add([disc, ic]); c.r = r; c.key = key; c.disc = disc;
       return c;
     };
-    this.touchUI = { left: mk('◀', 'left'), right: mk('▶', 'right'), jump: mk('▲', 'jump') };
+    const chevron = dir => (g, r) => {
+      const a = r * 0.32; g.lineStyle(4 * U, 0xe6d3b1, 1);
+      g.beginPath(); g.moveTo(-a * 0.5 * dir, -a); g.lineTo(a * 0.6 * dir, 0); g.lineTo(-a * 0.5 * dir, a); g.strokePath();
+    };
+    const up = (g, r) => {
+      const a = r * 0.3; g.lineStyle(4 * U, 0xe6d3b1, 1);
+      g.beginPath(); g.moveTo(-a, a * 0.35); g.lineTo(0, -a * 0.55); g.lineTo(a, a * 0.35); g.strokePath();
+      g.beginPath(); g.moveTo(-a * 0.7, a * 0.95); g.lineTo(0, a * 0.2); g.lineTo(a * 0.7, a * 0.95); g.strokePath();
+    };
+    this.touchUI = { left: mk('left', UIT.touch * U, chevron(-1)), right: mk('right', UIT.touch * U, chevron(1)), jump: mk('jump', UIT.touchJump * U, up) };
+  }
+  pollTouch() {
+    if (!this.touchUI) return;
+    const ptrs = this.input.manager.pointers.filter(p => p.isDown);
+    Object.values(this.touchUI).forEach(c => {
+      const hit = ptrs.some(p => Phaser.Math.Distance.Between(p.x, p.y, c.x, c.y) < c.r * 1.35);
+      if (hit !== this.touch[c.key]) {
+        this.touch[c.key] = hit;
+        c.disc.setFillStyle(hit ? 0x2a4f4a : 0x0b1d1f, hit ? 0.75 : 0.55);
+        c.setScale(hit ? 0.94 : 1);
+      }
+    });
   }
 
-  updateHud() { this.hud.setText(`${this.maquis} / ${this.maquiTotal}`); }
+  updateHud() { this.hud.setText(`${this.maquis} / ${this.maquiTotal}`); if (this.hudPlate) this.hudPlate.setSize((this.hud.width + 52 * this.U) / (0.62 * this.U), 63); }
   collect(m) {
     if (!m.active) return;
     this.sparkle.explode(10, m.x, m.y); if (m.halo) m.halo.destroy(); m.destroy();
     this.maquis++; this.updateHud();
-    this.tweens.add({ targets: this.hudIcon, scale: 0.55, duration: 90, yoyo: true });
+    this.tweens.add({ targets: this.hudIcon, scale: 0.44 * this.U, duration: 90, yoyo: true });
     playSfx(this, 'click', { volume: 0.35, rate: 1.6 + Math.random() * 0.3 });
   }
   die() {
@@ -728,6 +813,7 @@ class Game extends Phaser.Scene {
       }
     }
     if (this.state !== 'play') return;
+    this.pollTouch();
     const p = this.player, b = p.body, k = this.keys, s = dt / 1000;
     const left = k.left.isDown || k.a.isDown || this.touch.left;
     const right = k.right.isDown || k.d.isDown || this.touch.right;
@@ -786,6 +872,7 @@ class Overlay extends Phaser.Scene {
     const { mode } = data;
     const { width: W, height: H } = this.scale;
     const instant = !!data.instant, D = instant ? 0 : 1;
+    const U = uiK(this);
     this.closing = false;
     const gameCam = this.scene.get('Game').cameras.main;
     this.gameCam = gameCam;
@@ -800,6 +887,19 @@ class Overlay extends Phaser.Scene {
     this.shade = this.add.rectangle(0, 0, W, H, tint, instant ? shadeA : 0).setOrigin(0);
     if (!instant) this.tweens.add({ targets: this.shade, fillAlpha: shadeA, duration: 300 });
 
+    // Viñeta superior/inferior: evita franjas vacías y concentra la mirada en el cuadro
+    const vk = 'ovl_vig_' + W + 'x' + H;
+    if (!this.textures.exists(vk)) {
+      const ct = this.textures.createCanvas(vk, W, H), c = ct.getContext();
+      let g = c.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, 'rgba(3,10,12,0.55)'); g.addColorStop(0.22, 'rgba(3,10,12,0)'); g.addColorStop(0.7, 'rgba(3,10,12,0)'); g.addColorStop(1, 'rgba(3,10,12,0.9)');
+      c.fillStyle = g; c.fillRect(0, 0, W, H);
+      g = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.75);
+      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.45)');
+      c.fillStyle = g; c.fillRect(0, 0, W, H); ct.refresh();
+    }
+    const vig = this.add.image(0, 0, vk).setOrigin(0).setAlpha(instant ? 1 : 0);
+    if (!instant) this.tweens.add({ targets: vig, alpha: 1, duration: 300 });
     // Follaje en parallax: cada capa entra desde el costado con distinta distancia
     // Follaje: siempre cubre todo el alto; si es muy ancho para la pantalla se corre hacia afuera (máx. 40% por lado)
     const s = H / 760;
@@ -823,42 +923,45 @@ class Overlay extends Phaser.Scene {
     const cx = W / 2;
     let items = [], buttons;
     if (mode === 'win') {
-      const fs = Math.min(W / 1280, H / 720) * (portrait ? 1.0 : 0.92);
+      const fs = Math.min(W / 1280, H / 720) * (portrait ? 1.0 : 0.85);
       this.board = this.add.image(cx, H / 2, 'victory_frame').setScale(portrait ? W * 0.98 / 1280 : fs);
       const bh = this.board.displayHeight;
       const top = H / 2 - bh / 2;
       const title = this.add.image(cx, top + bh * 0.3, 'victoria_titulo').setScale(this.board.scale * 0.68);
       const next = data.level < LEVELS.length - 1;
-      const done = this.add.text(cx, top + bh * 0.5, `${data.maquis} / ${data.total} maquis`, { fontFamily: FONT, fontSize: 22, fontStyle: '700', color: '#e9d2b0' }).setOrigin(0.5).setShadow(0, 2, '#000', 6);
-      const sub = next ? null : this.add.text(cx, top + bh * 0.5 + 30, '¡Completaste los niveles del prototipo!', { fontFamily: FONT, fontSize: 16, color: '#cfe0d6' }).setOrigin(0.5);
+      const done = this.add.text(cx, top + bh * 0.5, `${data.maquis} / ${data.total} maquis`, { fontFamily: FONT, fontSize: Math.round(18 * U), fontStyle: '700', color: '#e9d2b0' }).setOrigin(0.5).setShadow(0, 2, '#000', 6);
+      const sub = next ? null : this.add.text(cx, top + bh * 0.5 + 30, '¡Completaste los niveles del prototipo!', { fontFamily: FONT, fontSize: Math.round(13 * U), color: '#cfe0d6' }).setOrigin(0.5);
       items = [title, done, sub].filter(Boolean);
       buttons = [...(next ? [{ id: 'next', label: 'Siguiente nivel' }] : []), { id: 'restart', label: 'Repetir nivel' }, { id: 'exit', label: 'Menú principal' }];
-      this.btnY = top + bh * (next ? 0.6 : 0.64); this.btnGap = 46;
+      this.btnY = top + bh * (next ? 0.6 : 0.64); this.btnGap = UIT.btnGap * U;
       title.setAlpha(0).setScale(title.scale * 0.85);
       this.tweens.add({ targets: title, alpha: 1, scale: title.scale / 0.85, duration: 520, ease: 'Back.out', delay: 200 * D });
     } else if (mode === 'dead') {
       this.board = this.add.image(cx, H / 2, 'defeat_frame');
       if (portrait) this.board.setDisplaySize(W * 0.96, Math.min(H * 0.62, W * 0.96 * 1.2)); else this.board.setDisplaySize(W * 0.96, H * 0.94);
       const bh = this.board.displayHeight, top = H / 2 - bh / 2;
-      const ts = Math.min(1, W * 0.6 / 417);
+      const ts = Math.min(0.75 * U, W * 0.6 / 417);
       const title = this.add.image(cx, H / 2 - Math.min(90, bh * 0.2), 'defeat_title').setScale(ts);
       items = [title];
       buttons = [{ id: 'restart', label: 'Volver a intentar' }, { id: 'exit', label: 'Menú principal' }];
-      this.btnY = title.y + 80; this.btnGap = 50;
+      this.btnY = title.y + 70 * U; this.btnGap = UIT.btnGap * U;
       const sx = title.scaleX; title.setAlpha(0).setScale(sx * 1.12, sx);
       this.tweens.add({ targets: title, alpha: 1, scaleX: sx, duration: 480, ease: 'Cubic.out', delay: 220 * D });
     } else {
-      const bs = portrait ? Math.min(1.1, W * 0.9 / 606, H * 0.5 / 480) : Math.min(1, W * 0.6 / 606, H * 0.7 / 480);
-      this.board = this.add.image(cx, H / 2 + 6, 'board').setScale(bs);
+      // Cuadro de madera a escala de UI: ~360 px reales de ancho, nunca más del 88% del ancho ni 62% del alto
+      const bs = Math.min(430 * U / 606, W * 0.88 / 606, H * 0.66 / 480);
+      this.board = this.add.image(cx, H / 2, 'board').setScale(bs);
       const bh = this.board.displayHeight, top = this.board.y - bh / 2;
       let title;
-      if (mode === 'pause') title = this.add.image(cx, top + bh * 0.25, 'pausa_title').setScale(bs);
-      else title = this.add.image(cx, top + bh * 0.25, 'perdiste_titulo').setScale(bs * 0.5);
+      if (mode === 'pause') title = this.add.image(cx, top + bh * 0.27, 'pausa_title').setScale(bs * 0.82);
+      else title = this.add.image(cx, top + bh * 0.27, 'perdiste_titulo').setScale(bs * 0.45);
       items = [title];
       buttons = mode === 'pause'
-        ? [{ id: 'resume', label: 'Reanudar' }, { id: 'restart', label: 'Reiniciar' }, { id: 'exit', label: 'Menú principal' }]
+        ? [{ id: 'resume', label: 'Reanudar' }, { id: 'restart', label: 'Reiniciar' }, { id: 'sound', label: this.registry.get('muted') ? 'Sonido: no' : 'Sonido: sí' }, { id: 'exit', label: 'Menú principal' }]
         : [{ id: 'restart', label: 'Volver a intentar' }, { id: 'exit', label: 'Menú principal' }];
-      this.btnY = top + bh * 0.47; this.btnGap = 48 * Math.max(0.85, bs);
+      // botones repartidos en el espacio bajo el título (sin hueco vacío al fondo del cuadro)
+      const n = buttons.length, y0 = top + bh * 0.47, y1 = top + bh * 0.84;
+      this.btnY = y0; this.btnGap = Math.min(UIT.btnGap * U, (y1 - y0) / Math.max(1, n - 1));
       // el título se "cierra" desde un espaciado más abierto
       const sx = title.scaleX; title.setAlpha(0).setScale(sx * 1.12, title.scaleY);
       this.tweens.add({ targets: title, alpha: 1, scaleX: sx, duration: 480, ease: 'Cubic.out', delay: 220 * D });
@@ -875,8 +978,12 @@ class Overlay extends Phaser.Scene {
       this.tweens.add({ targets: this.board, alpha: 1, scaleX: bsx, scaleY: bsy, y: this.board.y - 18, duration: 460, ease: 'Back.out', delay: 120 });
       items.slice(1).forEach(o => { o.setAlpha(0); this.tweens.add({ targets: o, alpha: 1, duration: 360, delay: 380 }); });
     }
-    this.group = new ButtonGroup(this, buttons, id => this.close(id), { size: portrait ? 24 : 21 });
-    this.group.layout(cx, this.btnY, portrait ? Math.max(this.btnGap, 56) : this.btnGap);
+    this.group = new ButtonGroup(this, buttons, (id, b) => {
+      if (id === 'sound') { toggleMute(this.scene.get('Game')); b.setLabel(this.registry.get('muted') ? 'Sonido: no' : 'Sonido: sí'); return; }
+      this.close(id);
+    }, { size: UIT.btn * U * (mode === 'pause' ? Math.min(1, this.board.scale / (430 * U / 606)) : 1) });
+    this.group.items.forEach(b => { if (b.id === 'sound') b.keepOpen = true; });
+    this.group.layout(cx, this.btnY, this.btnGap);
     if (!instant) this.group.intro(300);
     onResize(this, () => { const d = { ...this.data_, instant: true }; this.scene.restart(d); });
   }

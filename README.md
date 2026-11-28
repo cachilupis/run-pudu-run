@@ -23,6 +23,7 @@ Las animaciones provisorias del pudú se definen en `ANIM` dentro de `game.js`.
 
 ## Controles
 ← → / A D correr · Espacio / ↑ saltar (dos veces = doble salto) · Esc pausa · M sonido.
+La UI usa una escala (`uiK`) para que textos y botones midan lo mismo en píxeles reales en escritorio y celular; los tamaños base están en `UIT`.
 En pantallas táctiles aparecen botones.
 
 ## Créditos
