@@ -108,6 +108,10 @@ function startMusic(scene, key, amb = 'birds', fade = 5000) {
       scene.registry.set('ambKey', amb);
     }
     const cur = scene.registry.get('musicKey');
+    if (!key) {   // sin música (menú): solo ambiente
+      if (cur) { const old = scene.sound.get(cur); if (old) scene.tweens.add({ targets: old, volume: 0, duration: 800, onComplete: () => scene.sound.removeByKey(cur) }); scene.registry.set('musicKey', null); }
+      return;
+    }
     if (cur !== key || !scene.sound.get(key)) {
       if (cur) { const old = scene.sound.get(cur); if (old) scene.tweens.add({ targets: old, volume: 0, duration: 600, onComplete: () => scene.sound.removeByKey(cur) }); }
       fadeIn(scene, scene.sound.add(key, { loop: true }), 0.42, fade, fade > 1000 ? 1200 : 0);
@@ -120,7 +124,7 @@ function toggleMute(scene) {
   const m = !scene.registry.get('muted');
   scene.registry.set('muted', m); store('rpr-muted', m ? '1' : '0');
   if (m) { scene.sound.stopAll(); scene.sound.removeAll(); scene.registry.set('musicKey', null); scene.registry.set('ambKey', null); }
-  else startMusic(scene, scene.registry.get('wantMusic') || 'music', scene.registry.get('wantAmb') || 'birds');
+  else startMusic(scene, scene.registry.has('wantMusic') ? scene.registry.get('wantMusic') : 'music', scene.registry.get('wantAmb') || 'birds');
   return m;
 }
 // Escala de UI: 1 unidad ≈ 1 px CSS real. En celular vertical el lienzo lógico (720 px de ancho)
@@ -132,13 +136,36 @@ function uiK(scene) {
 // Tokens de UI (en px CSS): tamaños consistentes en todas las pantallas
 const UIT = { btn: 18, btnGap: 46, small: 12, hud: 16, title: 0.62, touch: 34, touchJump: 40 };
 const GOLD = '#c9a46c', CREAM = '#e6d3b1';
-const IS_TOUCH = () => window.matchMedia && matchMedia('(pointer: coarse)').matches;
+const IS_TOUCH = () => ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || (window.matchMedia && matchMedia('(pointer: coarse)').matches);
 const STANDALONE = () => (window.matchMedia && matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) || navigator.standalone;
 // En celular, al empezar a jugar se pide pantalla completa (si el navegador lo permite y no es la app instalada)
 function autoFullscreen(scene) {
   if (!IS_TOUCH() || STANDALONE() || scene.scale.isFullscreen || !scene.scale.fullscreenAvailable) return;
   if (store('rpr-fs') === '0') return;
   try { scene.scale.startFullscreen(); } catch (e) {}
+}
+const IOS_TIP = 'En iPhone: toca Compartir  →  "Agregar a inicio" y abre el juego desde ese ícono para verlo en pantalla completa.';
+function showToast(scene, msg) {
+  const { width: W, height: H } = scene.scale, U = uiK(scene);
+  if (scene._toast) scene._toast.destroy();
+  const t = scene.add.text(W / 2, H - 70 * U, msg, { fontFamily: FONT, fontSize: Math.round(14 * U), color: CREAM, align: 'center',
+    wordWrap: { width: Math.min(W * 0.86, 420 * U) }, backgroundColor: 'rgba(8,22,26,0.92)', padding: { x: 16 * U, y: 12 * U } })
+    .setOrigin(0.5, 1).setDepth(100).setScrollFactor(0).setAlpha(0);
+  scene._toast = t;
+  scene.tweens.add({ targets: t, alpha: 1, duration: 200, hold: 4500, yoyo: true, onComplete: () => t.destroy() });
+}
+// Botón de pantalla completa con el estilo de la UI (disco oscuro + aro dorado)
+function makeFsButton(scene, U) {
+  const c = scene.add.container(0, 0).setScrollFactor(0).setDepth(50);
+  const fb = scene.add.circle(0, 0, 19, 0x0b1d1f, 0.7).setStrokeStyle(1.5, 0xc9a46c, 0.85);
+  const fi = scene.add.graphics(); fi.lineStyle(2.2, 0xe6d3b1, 1);
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy]) => { fi.beginPath(); fi.moveTo(sx * 7, sy * 2); fi.lineTo(sx * 7, sy * 7); fi.lineTo(sx * 2, sy * 7); fi.strokePath(); });
+  c.add([fb, fi]).setScale(U).setSize(48, 48).setInteractive();
+  c.on('pointerup', () => {
+    if (!scene.scale.fullscreenAvailable) { showToast(scene, IOS_TIP); return; }
+    try { if (scene.scale.isFullscreen) { scene.scale.stopFullscreen(); store('rpr-fs', '0'); } else { scene.scale.startFullscreen(); store('rpr-fs', '1'); } } catch (e) {}
+  });
+  return c;
 }
 function onResize(scene, fn) {
   scene.scale.on('resize', fn, scene);
@@ -268,7 +295,7 @@ class Preload extends Phaser.Scene {
      'fol_0396','fol_0397','fol_0398','fol_0399','fol_0400','fol_0401']
       .forEach(k => this.load.image(k, A + k + '.png'));
     this.load.spritesheet('pudu', A + 'pudu_run.png', { frameWidth: 177, frameHeight: 208 });
-    ['music','music2','music3','music4','final','jump3','step2','step3','death2','river','birds','jump1','jump2','death','step','click','bell'].forEach(k => this.load.audio(k, A + k + '.mp3'));
+    ['music','music2','music3','final','jump3','step2','step3','death2','river','birds','jump1','jump2','death','step','click','bell'].forEach(k => this.load.audio(k, A + k + '.mp3'));
   }
   create() {
     const mk = (key, frames, rate, repeat) => this.anims.create({ key, frames: this.anims.generateFrameNumbers('pudu', { frames }), frameRate: rate, repeat });
@@ -287,7 +314,7 @@ class Menu extends Phaser.Scene {
     const { width: W, height: H } = this.scale;
     const portrait = H > W;
     const U = this.U = uiK(this);
-    this.registry.set('wantMusic', 'music4'); this.registry.set('wantAmb', 'birds');
+    this.registry.set('wantMusic', null); this.registry.set('wantAmb', 'birds');
     if (!data.instant) this.cameras.main.fadeIn(450, 0, 0, 0);
     // Fondo oscuro con degradado y halo detrás de la ilustración
     const artX = portrait ? W / 2 : W * 0.68;
@@ -374,8 +401,10 @@ class Menu extends Phaser.Scene {
     this.tweens.add({ targets: hint, alpha: 0.8, duration: 600, delay: 900 });
     this.input.keyboard.on('keydown-M', () => this.refreshMain());
     this.panel = [];
+    if (IS_TOUCH() && !STANDALONE()) makeFsButton(this, U).setPosition(W - 18 * U - 18 * U, 18 * U + 18 * U);
     this.showMain(data.instant ? 0 : 450);
-    startMusic(this, 'music4', 'birds', 2500);
+    // Menú contemplativo: solo aves del bosque, sin batería ni bajo
+    startMusic(this, null, 'birds');
     onResize(this, () => this.scene.restart({ instant: true }));
   }
   // ---- Navegación del menú: principal / niveles / opciones / créditos ----
@@ -409,7 +438,7 @@ class Menu extends Phaser.Scene {
     const fsOn = () => this.scale.isFullscreen;
     const label = { sound: () => this.registry.get('muted') ? 'Sonido: no' : 'Sonido: sí', fs: () => fsOn() ? 'Pantalla completa: sí' : 'Pantalla completa: no' };
     const defs = [{ id: 'sound', label: label.sound() }];
-    if (this.scale.fullscreenAvailable) defs.push({ id: 'fs', label: label.fs() });
+    if (this.scale.fullscreenAvailable || IS_TOUCH()) defs.push({ id: 'fs', label: STANDALONE() ? 'Pantalla completa: sí' : label.fs() });
     defs.push({ id: 'credits', label: 'Créditos' }, { id: 'back', label: 'Volver' });
     this.group = new ButtonGroup(this, defs, (id, b) => {
       if (id === 'sound') { toggleMute(this); b.setLabel(label.sound()); }
@@ -419,6 +448,7 @@ class Menu extends Phaser.Scene {
     }, this.btnOpts());
     this.group.opts.immediate = id => {
       if (id !== 'fs') return;
+      if (!this.scale.fullscreenAvailable) { if (!STANDALONE()) showToast(this, IOS_TIP); return; }
       try { if (fsOn()) { this.scale.stopFullscreen(); store('rpr-fs', '0'); } else { this.scale.startFullscreen(); store('rpr-fs', '1'); } } catch (e) {}
     };
     this.group.items.forEach(b => { if (b.id === 'sound' || b.id === 'fs') b.keepOpen = true; });
@@ -601,14 +631,7 @@ class Game extends Phaser.Scene {
     const pb = this.add.circle(0, 0, 19, 0x0b1d1f, 0.7).setStrokeStyle(1.5, 0xc9a46c, 0.85);
     const bars = this.add.graphics(); bars.fillStyle(0xe6d3b1, 1).fillRoundedRect(-6, -7, 4, 14, 1.5).fillRoundedRect(2, -7, 4, 14, 1.5);
     this.pauseBtn.add([pb, bars]).setScale(U).setSize(48, 48).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.openOverlay('pause'));
-    if (IS_TOUCH() && this.scale.fullscreenAvailable && !STANDALONE()) {
-      this.fsBtn = this.add.container(0, 0).setScrollFactor(0).setDepth(50);
-      const fb = this.add.circle(0, 0, 19, 0x0b1d1f, 0.7).setStrokeStyle(1.5, 0xc9a46c, 0.85);
-      const fi = this.add.graphics(); fi.lineStyle(2.2, 0xe6d3b1, 1);
-      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy]) => { fi.beginPath(); fi.moveTo(sx * 7, sy * 2); fi.lineTo(sx * 7, sy * 7); fi.lineTo(sx * 2, sy * 7); fi.strokePath(); });
-      this.fsBtn.add([fb, fi]).setScale(U).setSize(48, 48).setInteractive();
-      this.fsBtn.on('pointerup', () => { try { this.scale.isFullscreen ? this.scale.stopFullscreen() : this.scale.startFullscreen(); } catch (e) {} });
-    }
+    if (IS_TOUCH() && !STANDALONE()) this.fsBtn = makeFsButton(this, U);
     this.levelCard = this.add.text(0, 0, L.name, { fontFamily: FONT, fontSize: Math.round(18 * U), fontStyle: '700', color: '#f3ead8' })
       .setOrigin(0.5).setScrollFactor(0).setDepth(50).setShadow(0, 2, '#000', 8).setAlpha(0);
     this.tweens.add({ targets: this.levelCard, alpha: 1, duration: 500, delay: 300, hold: 1800, yoyo: true });
