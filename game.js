@@ -46,7 +46,7 @@ const LEVELS = [
     },
   },
   {
-    name: 'Nivel 2 · Cordillera', music: 'music', mood: 'day', width: 7800, sky: [0x5f9cb6, 0x73adc5], skyFill: true,
+    name: 'Nivel 2 · Cordillera', music: 'music3', mood: 'day', width: 7800, sky: [0x5f9cb6, 0x73adc5], skyFill: true,
     bg: [['b2_clouds', 0.03, 9], ['b2_mount', 0.08], ['b2_cliff', 0.18], ['b2_trunk', 0.3], ['b2_tree', 0.5]],
     rays: { layer: 'b2_mount', peaks: [830, 3010], y: 300, flips: [false, true], boost: 1.25 },
     ground: [[0,1200],[1500,2400],[2800,3300],[3900,4800],[5200,5900],[6400,7800]],
@@ -91,21 +91,27 @@ const LEVELS = [
 
 // ---------- Utilidades ----------
 function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
-function playSfx(scene, key, cfg = {}) { if (scene.registry.get('muted')) return; try { scene.sound.play(key, cfg); } catch (e) {} }
-function startMusic(scene, key, amb = 'birds') {
+function playSfx(scene, key, cfg = {}) { if (scene.registry.get('muted')) return; if (Array.isArray(key)) key = Phaser.Utils.Array.GetRandom(key); try { scene.sound.play(key, cfg); } catch (e) {} }
+const SFX = { jump: ['jump1', 'jump2', 'jump3'], step: ['step', 'step2', 'step3'], death: ['death', 'death2'] };
+// La música entra de a poco: primero el ambiente (aves / río) y luego la música sube en ~5 s
+function fadeIn(scene, snd, to, ms, delay = 0) {
+  snd.setVolume(0); snd.play();
+  scene.tweens.add({ targets: snd, volume: to, duration: ms, delay, ease: 'Sine.inOut' });
+}
+function startMusic(scene, key, amb = 'birds', fade = 5000) {
   const play = () => {
     if (scene.registry.get('muted')) return;
-    const cur = scene.registry.get('musicKey');
-    if (cur !== key || !scene.sound.get(key)) {
-      if (cur) scene.sound.removeByKey(cur);
-      scene.sound.add(key, { loop: true, volume: 0.42 }).play();
-      scene.registry.set('musicKey', key);
-    }
     const curA = scene.registry.get('ambKey');
     if (curA !== amb || !scene.sound.get(amb)) {
       if (curA) scene.sound.removeByKey(curA);
-      scene.sound.add(amb, { loop: true, volume: amb === 'birds' ? 0.3 : 0.16 }).play();
+      fadeIn(scene, scene.sound.add(amb, { loop: true }), amb === 'birds' ? 0.3 : 0.16, 1500);
       scene.registry.set('ambKey', amb);
+    }
+    const cur = scene.registry.get('musicKey');
+    if (cur !== key || !scene.sound.get(key)) {
+      if (cur) { const old = scene.sound.get(cur); if (old) scene.tweens.add({ targets: old, volume: 0, duration: 600, onComplete: () => scene.sound.removeByKey(cur) }); }
+      fadeIn(scene, scene.sound.add(key, { loop: true }), 0.42, fade, fade > 1000 ? 1200 : 0);
+      scene.registry.set('musicKey', key);
     }
   };
   if (scene.sound.locked) scene.sound.once('unlocked', play); else play();
@@ -126,6 +132,14 @@ function uiK(scene) {
 // Tokens de UI (en px CSS): tamaños consistentes en todas las pantallas
 const UIT = { btn: 18, btnGap: 46, small: 12, hud: 16, title: 0.62, touch: 34, touchJump: 40 };
 const GOLD = '#c9a46c', CREAM = '#e6d3b1';
+const IS_TOUCH = () => window.matchMedia && matchMedia('(pointer: coarse)').matches;
+const STANDALONE = () => (window.matchMedia && matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) || navigator.standalone;
+// En celular, al empezar a jugar se pide pantalla completa (si el navegador lo permite y no es la app instalada)
+function autoFullscreen(scene) {
+  if (!IS_TOUCH() || STANDALONE() || scene.scale.isFullscreen || !scene.scale.fullscreenAvailable) return;
+  if (store('rpr-fs') === '0') return;
+  try { scene.scale.startFullscreen(); } catch (e) {}
+}
 function onResize(scene, fn) {
   scene.scale.on('resize', fn, scene);
   scene.events.once('shutdown', () => scene.scale.off('resize', fn, scene));
@@ -163,7 +177,7 @@ class TextButton {
 
 class ButtonGroup {
   constructor(scene, defs, onPick, opts = {}) {
-    this.scene = scene; this.onPick = onPick; this.sel = -1; this.done = false;
+    this.scene = scene; this.onPick = onPick; this.sel = -1; this.done = false; this.opts = opts;
     this.items = defs.map((d, i) => {
       const b = new TextButton(scene, d.label, null, opts.size || 21);
       b.id = d.id;
@@ -200,6 +214,7 @@ class ButtonGroup {
   pick(i) {
     if (this.done) return;
     const b = this.items[i];
+    if (this.opts.immediate) this.opts.immediate(b.id);   // dentro del gesto del usuario (p. ej. pantalla completa)
     playSfx(this.scene, 'click', { volume: 0.5 });
     if (b.id === 'toggle' || b.keepOpen) { this.onPick(b.id, b); return; }
     this.done = true;
@@ -249,11 +264,11 @@ class Preload extends Phaser.Scene {
     ['g_mid','g_edgeL','g_edgeR','g_mid_ext','g_edgeL_ext','g_edgeR_ext','pillar','pillar_ext','island','block_a','block_b','block_c',
      'stump','fern','bush_big','bush_s','tuft_a','tuft_b','tuft_c','spikes_a','spikes_b','spike_c','spike_d',
      'board','pausa_title','pill','maqui','logo','defeat_frame','defeat_title','rays_a','rays_b',
-     'cover_shadow','fg_fern','fg_bush','fg_0396','fg_0399','fg_0397','soft_bush','soft_fern',
+     'cover_shadow','maqui_gold','fg_fern','fg_bush','fg_0396','fg_0399','fg_0397','soft_bush','soft_fern',
      'fol_0396','fol_0397','fol_0398','fol_0399','fol_0400','fol_0401']
       .forEach(k => this.load.image(k, A + k + '.png'));
     this.load.spritesheet('pudu', A + 'pudu_run.png', { frameWidth: 177, frameHeight: 208 });
-    ['music','music2','river','birds','jump1','jump2','death','step','click','bell'].forEach(k => this.load.audio(k, A + k + '.mp3'));
+    ['music','music2','music3','music4','final','jump3','step2','step3','death2','river','birds','jump1','jump2','death','step','click','bell'].forEach(k => this.load.audio(k, A + k + '.mp3'));
   }
   create() {
     const mk = (key, frames, rate, repeat) => this.anims.create({ key, frames: this.anims.generateFrameNumbers('pudu', { frames }), frameRate: rate, repeat });
@@ -272,7 +287,7 @@ class Menu extends Phaser.Scene {
     const { width: W, height: H } = this.scale;
     const portrait = H > W;
     const U = this.U = uiK(this);
-    this.registry.set('wantMusic', 'music'); this.registry.set('wantAmb', 'birds');
+    this.registry.set('wantMusic', 'music4'); this.registry.set('wantAmb', 'birds');
     if (!data.instant) this.cameras.main.fadeIn(450, 0, 0, 0);
     // Fondo oscuro con degradado y halo detrás de la ilustración
     const artX = portrait ? W / 2 : W * 0.68;
@@ -321,31 +336,12 @@ class Menu extends Phaser.Scene {
       blendMode: 'ADD',
     });
     // sombra para separar la ilustración del fondo
-    this.add.image(artX + 8 * artScale, artTop + 18 * artScale - 80 * artScale, 'cover_shadow').setOrigin(0.5, 0).setScale(artScale * 2).setAlpha(0.35);
-    // Follaje detrás de la ilustración: helechos y arbustos del juego asomando por los bordes, con leve vaivén
+    this.add.image(artX + 8 * artScale, artTop + 18 * artScale - 80 * artScale, 'cover_shadow').setOrigin(0.5, 0).setScale(artScale * 2).setAlpha(0.2);
+    // La ilustración se disuelve con un borde pintado (máscara en el propio archivo), sin piezas añadidas
     const aw = 620 * artScale, ah = 900 * artScale, aL = artX - aw / 2, aR = artX + aw / 2, aB = artTop + ah;
-    const leaf = (key, x, y, sc, ox, oy, tint, flip, rot = 0) => {
-      const o = this.add.image(x, y, key).setOrigin(ox, oy).setScale(sc * artScale).setTint(tint).setFlipX(!!flip).setAngle(rot);
-      this.tweens.add({ targets: o, angle: rot + (flip ? -1.5 : 1.5), duration: 2600 + Math.random() * 1800, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-      return o;
-    };
-    const deep = 0x1f4148, mid = 0x2f5e64, lit = 0x4f8a86;
-    leaf('soft_bush', aL + aw * 0.05, aB + 10 * artScale, 2.3, 0.5, 1, mid, false);
-    leaf('soft_bush', aR - aw * 0.02, aB + 14 * artScale, 2.1, 0.5, 1, mid, true);
-    // helechos que asoman por los costados (anclados por el tallo, rotados hacia afuera)
-    leaf('soft_fern', aL + aw * 0.06, artTop + ah * 0.32, 1.5, 0.5, 1, deep, false, -42);
-    leaf('soft_fern', aR - aw * 0.06, artTop + ah * 0.26, 1.4, 0.5, 1, deep, true, 40);
-    leaf('soft_fern', aL + aw * 0.1, artTop + ah * 0.12, 1.2, 0.5, 1, deep, false, -28);
-    leaf('soft_fern', aR - aw * 0.08, artTop + ah * 0.08, 1.15, 0.5, 1, deep, true, 30);
-    leaf('soft_fern', aR + aw * 0.0, artTop + ah * 0.72, 1.6, 0.5, 1, mid, true, 38);
-    leaf('soft_fern', aL - aw * 0.02, artTop + ah * 0.55, 1.9, 0.5, 1, lit, false, -18);
-    leaf('soft_fern', aR + aw * 0.02, artTop + ah * 0.42, 1.7, 0.5, 1, lit, true, 16);
     const art = this.add.image(artX, artTop, 'cover_art').setOrigin(0.5, 0).setScale(artScale);
     // sombra suave en la base para fundir arbustos e ilustración con el suelo
-    this.add.image(artX, aB + 10 * artScale, 'glow').setTint(0x000000).setAlpha(0.55).setScale(aw / 150, 0.5 * artScale).setBlendMode(Phaser.BlendModes.MULTIPLY);
-    // helechos delante, en la base, para asentar la ilustración en la escena
-    leaf('soft_fern', aL + aw * 0.18, aB + 18 * artScale, 1.6, 0.5, 1, 0x16323a, false);
-    leaf('soft_fern', aR - aw * 0.2, aB + 22 * artScale, 1.4, 0.5, 1, 0x16323a, true);
+    this.add.image(artX, aB + 10 * artScale, 'glow').setTint(0x000000).setAlpha(0.3).setScale(aw / 150, 0.5 * artScale).setBlendMode(Phaser.BlendModes.MULTIPLY);
     if (art.preFX) { art.preFX.addColorMatrix().contrast(0.12).saturate(0.08); }
     // neblina baja que pasa por delante de la base: integra la ilustración con el paisaje
     for (let i = 0; i < 2; i++) {
@@ -379,7 +375,7 @@ class Menu extends Phaser.Scene {
     this.input.keyboard.on('keydown-M', () => this.refreshMain());
     this.panel = [];
     this.showMain(data.instant ? 0 : 450);
-    startMusic(this, 'music', 'birds');
+    startMusic(this, 'music4', 'birds', 2500);
     onResize(this, () => this.scene.restart({ instant: true }));
   }
   // ---- Navegación del menú: principal / niveles / opciones / créditos ----
@@ -392,7 +388,8 @@ class Menu extends Phaser.Scene {
       { id: 'play', label: 'Nueva partida' },
       { id: 'levels', label: 'Elegir nivel' },
       { id: 'options', label: 'Opciones' },
-    ], id => { if (id === 'play') this.startLevel(0); else if (id === 'levels') this.showLevels(); else this.showOptions(); }, this.btnOpts());
+    ], id => { if (id === 'play') this.startLevel(0); else if (id === 'levels') this.showLevels(); else this.showOptions(); },
+      { ...this.btnOpts(), immediate: id => { if (id === 'play') autoFullscreen(this); } });
     this.place(this.group, delay);
   }
   refreshMain() { toggleMute(this); if (this.view === 'options') this.showOptions(); }
@@ -403,7 +400,8 @@ class Menu extends Phaser.Scene {
     this.group = new ButtonGroup(this, [
       ...LEVELS.map((l, i) => ({ id: 'L' + i, label: l.name + (done.includes(i) ? '  ✓' : '') })),
       { id: 'back', label: 'Volver' },
-    ], id => { if (id === 'back') this.showMain(); else this.startLevel(+id.slice(1)); }, this.btnOpts());
+    ], id => { if (id === 'back') this.showMain(); else this.startLevel(+id.slice(1)); },
+      { ...this.btnOpts(), immediate: id => { if (id !== 'back') autoFullscreen(this); } });
     this.place(this.group);
   }
   showOptions() {
@@ -415,10 +413,14 @@ class Menu extends Phaser.Scene {
     defs.push({ id: 'credits', label: 'Créditos' }, { id: 'back', label: 'Volver' });
     this.group = new ButtonGroup(this, defs, (id, b) => {
       if (id === 'sound') { toggleMute(this); b.setLabel(label.sound()); }
-      else if (id === 'fs') { try { fsOn() ? this.scale.stopFullscreen() : this.scale.startFullscreen(); } catch (e) {} this.time.delayedCall(250, () => b.setLabel(label.fs())); }
+      else if (id === 'fs') { this.time.delayedCall(250, () => b.setLabel(label.fs())); }
       else if (id === 'credits') this.showCredits();
       else this.showMain();
     }, this.btnOpts());
+    this.group.opts.immediate = id => {
+      if (id !== 'fs') return;
+      try { if (fsOn()) { this.scale.stopFullscreen(); store('rpr-fs', '0'); } else { this.scale.startFullscreen(); store('rpr-fs', '1'); } } catch (e) {}
+    };
     this.group.items.forEach(b => { if (b.id === 'sound' || b.id === 'fs') b.keepOpen = true; });
     this.place(this.group);
   }
@@ -495,8 +497,7 @@ class Game extends Phaser.Scene {
       if (hasL) { tint(this.add.image(a, y0, 'g_edgeL').setOrigin(0).setDepth(12)); tint(this.add.tileSprite(a, y0 + 383, EL, DEEP - y0, 'g_edgeL_ext').setOrigin(0).setDepth(12)); }
       if (hasR) { tint(this.add.image(x1, y0, 'g_edgeR').setOrigin(0).setDepth(12)); tint(this.add.tileSprite(x1, y0 + 383, ER, DEEP - y0, 'g_edgeR_ext').setOrigin(0).setDepth(12)); }
       body(this.solids, a + 4, GY, b - a - 8, 260);
-      const tufts = ['tuft_a', 'tuft_b', 'tuft_c'];
-      for (let x = a + 60; x < b - 60; x += 110 + ((x * 7) % 120)) tint(this.add.image(x, GY + 4, tufts[x % 3]).setOrigin(0.5, 1).setDepth(13));
+      this.scatterPlants(a, b, tint);
     });
 
     // Decoración detrás del pudú
@@ -557,9 +558,12 @@ class Game extends Phaser.Scene {
     // Meta
     const gx = L.goal;
     tint(this.add.image(gx, GY + 10, 'bush_big').setOrigin(0.5, 1).setScale(1.9).setDepth(13));
-    const glow = this.add.image(gx, GY - 170, 'glow').setScale(0.9).setAlpha(0.5).setBlendMode('ADD').setDepth(14);
-    this.tweens.add({ targets: glow, scale: 1.15, alpha: 0.25, duration: 1100, yoyo: true, repeat: -1 });
-    const gm = this.add.image(gx, GY - 170, 'maqui').setScale(1.2).setDepth(15);
+    // Maqui dorado: la meta / checkpoint final, con luz cálida que late
+    const glow = this.add.image(gx, GY - 170, 'glow').setScale(1.1).setAlpha(0.55).setBlendMode('ADD').setTint(0xffd27a).setDepth(14);
+    this.tweens.add({ targets: glow, scale: 1.35, alpha: 0.3, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    this.add.particles(gx, GY - 170, 'dot', { speed: { min: 10, max: 40 }, lifespan: 1600, scale: { start: 0.6, end: 0 }, alpha: { start: 0.9, end: 0 },
+      tint: [0xffe7a3, 0xffd27a], frequency: 160, blendMode: 'ADD' }).setDepth(15);
+    const gm = this.add.image(gx, GY - 170, 'maqui_gold').setScale(0.62).setDepth(15);
     this.tweens.add({ targets: gm, y: gm.y - 12, duration: 1200, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     this.goal = this.add.zone(gx, GY - 150, 120, 320); this.physics.add.existing(this.goal, true);
 
@@ -581,13 +585,6 @@ class Game extends Phaser.Scene {
     const fgTint = L.mood === 'day' ? 0xffffff : 0x9a90d8;
     const covers = x => L.spikes.some(([, hx]) => Math.abs(x - hx - 0.3 * (hx - 640)) < 360);
     this.front = [];
-    L.front.forEach(([x0, k], i) => {
-      let x = x0; for (let t = 0; t < 12 && covers(x); t++) x += 120;
-      if (covers(x)) return;
-      const img = this.add.image(x, GY + 240, k === 'fern' ? 'fg_fern' : 'fg_bush').setOrigin(0.5, 1).setScale(2.1)
-        .setTint(fgTint).setAlpha(0.92).setScrollFactor(1.3, 1).setDepth(30);
-      this.front.push(img);
-    });
 
     // Partículas
     this.dust = this.add.particles(0, 0, 'dot', { speed: { min: 30, max: 120 }, angle: { min: 200, max: 340 }, lifespan: 380, scale: { start: 0.9, end: 0 }, alpha: { start: 0.6, end: 0 }, tint: 0xcfe6da, gravityY: 300, emitting: false }).setDepth(19);
@@ -604,6 +601,14 @@ class Game extends Phaser.Scene {
     const pb = this.add.circle(0, 0, 19, 0x0b1d1f, 0.7).setStrokeStyle(1.5, 0xc9a46c, 0.85);
     const bars = this.add.graphics(); bars.fillStyle(0xe6d3b1, 1).fillRoundedRect(-6, -7, 4, 14, 1.5).fillRoundedRect(2, -7, 4, 14, 1.5);
     this.pauseBtn.add([pb, bars]).setScale(U).setSize(48, 48).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.openOverlay('pause'));
+    if (IS_TOUCH() && this.scale.fullscreenAvailable && !STANDALONE()) {
+      this.fsBtn = this.add.container(0, 0).setScrollFactor(0).setDepth(50);
+      const fb = this.add.circle(0, 0, 19, 0x0b1d1f, 0.7).setStrokeStyle(1.5, 0xc9a46c, 0.85);
+      const fi = this.add.graphics(); fi.lineStyle(2.2, 0xe6d3b1, 1);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy]) => { fi.beginPath(); fi.moveTo(sx * 7, sy * 2); fi.lineTo(sx * 7, sy * 7); fi.lineTo(sx * 2, sy * 7); fi.strokePath(); });
+      this.fsBtn.add([fb, fi]).setScale(U).setSize(48, 48).setInteractive();
+      this.fsBtn.on('pointerup', () => { try { this.scale.isFullscreen ? this.scale.stopFullscreen() : this.scale.startFullscreen(); } catch (e) {} });
+    }
     this.levelCard = this.add.text(0, 0, L.name, { fontFamily: FONT, fontSize: Math.round(18 * U), fontStyle: '700', color: '#f3ead8' })
       .setOrigin(0.5).setScrollFactor(0).setDepth(50).setShadow(0, 2, '#000', 8).setAlpha(0);
     this.tweens.add({ targets: this.levelCard, alpha: 1, duration: 500, delay: 300, hold: 1800, yoyo: true });
@@ -629,6 +634,32 @@ class Game extends Phaser.Scene {
     this.layout();
     onResize(this, () => this.layout());
     startMusic(this, L.music, L.mood === 'day' ? 'birds' : 'river');
+  }
+
+  // ---- Vegetación orgánica sobre el suelo: grupos irregulares de pastos, helechos y arbustos del tileset,
+  // con escala, giro y tono variados. Algunos quedan delante del pudú para dar profundidad. Se evitan espinas y meta.
+  scatterPlants(a, b, tint) {
+    const L = this.L, rnd = new Phaser.Math.RandomDataGenerator([L.name + a]);
+    const avoid = x => L.spikes.some(([, hx]) => Math.abs(x - hx) < 110) || Math.abs(x - L.goal) < 140 || L.stumps.some(([, sx]) => Math.abs(x - sx) < 70);
+    const pick = () => { const r = rnd.frac(); return r < 0.5 ? rnd.pick(['tuft_a', 'tuft_b', 'tuft_c']) : r < 0.72 ? 'fern' : r < 0.92 ? 'bush_s' : 'bush_big'; };
+    let x = a + rnd.between(30, 90);
+    while (x < b - 50) {
+      const n = rnd.between(2, 5);                    // racimo de 2 a 5 plantas
+      for (let i = 0; i < n && x < b - 50; i++) {
+        if (!avoid(x)) {
+          const k = pick(), big = k === 'bush_big' || k === 'fern';
+          const sc = (k.startsWith('tuft') ? rnd.realInRange(1.3, 2.1) : big ? rnd.realInRange(0.7, 1.05) : rnd.realInRange(0.85, 1.25));
+          const front = k.startsWith('tuft') ? rnd.frac() < 0.35 : rnd.frac() < 0.12;
+          const img = this.add.image(x, GY + rnd.between(8, 16), k).setOrigin(0.5, 1).setScale(sc).setFlipX(rnd.frac() < 0.5)
+            .setAngle(rnd.realInRange(-4, 4)).setDepth(front ? 22 : 12.5);
+          tint(img); if (front) img.setTint(L.tint ? 0x7d78b8 : 0xb9cbc4);
+          if (!L.tint && !front && rnd.frac() < 0.5) img.setTint(rnd.pick([0xdfe9dc, 0xc6d8cf, 0xffffff]));
+          if (k.startsWith('tuft') || k === 'fern') this.tweens.add({ targets: img, angle: img.angle + rnd.realInRange(1.5, 3), duration: rnd.between(1800, 3200), yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+        }
+        x += rnd.between(22, 52);
+      }
+      x += rnd.between(60, 190);
+    }
   }
 
   // ---- Ambiente: luz entre montañas, aves, hojas / luciérnagas, rayos ----
@@ -704,6 +735,7 @@ class Game extends Phaser.Scene {
     this.hudPlate.setPosition(m - 6 * U, cy); this.hudPlate.setSize((this.hud.width + 52 * U) / (0.62 * U), 63);
     this.hudIcon.setPosition(m + 14 * U, cy); this.hud.setPosition(m + 30 * U, cy + 1);
     this.pauseBtn.setPosition(W - m - 18 * U, cy);
+    if (this.fsBtn) this.fsBtn.setPosition(W - m - 18 * U - 50 * U, cy);
     (this.front || []).forEach(o => o.setVisible(this.below === 0));
     this.levelCard.setPosition(W / 2, cy + 44 * U);
     if (this.touchUI) {
@@ -761,7 +793,7 @@ class Game extends Phaser.Scene {
   die() {
     if (this.state !== 'play') return;
     this.state = 'dead';
-    playSfx(this, 'death', { volume: 0.8 });
+    playSfx(this, SFX.death, { volume: 0.8 });
     const p = this.player;
     p.setVelocity(-120 * (p.flipX ? -1 : 1), -600); p.body.checkCollision.none = true;
     p.setTint(0xff7a7a); p.anims.stop(); p.setFrame(ANIM.fall[0]);
@@ -775,6 +807,7 @@ class Game extends Phaser.Scene {
     this.player.setVelocityX(0); this.player.play('idle');
     if (this.registry.get('musicKey')) { this.sound.removeByKey(this.registry.get('musicKey')); this.registry.set('musicKey', null); }
     playSfx(this, 'bell', { volume: 0.7 });
+    this.time.delayedCall(700, () => playSfx(this, 'final', { volume: 0.38 }));
     this.sparkle.explode(40, this.L.goal, GY - 170);
     let done = []; try { done = JSON.parse(store('rpr-done') || '[]'); } catch (e) {}
     if (!done.includes(this.levelIndex)) { done.push(this.levelIndex); store('rpr-done', JSON.stringify(done)); }
@@ -835,7 +868,7 @@ class Game extends Phaser.Scene {
 
     if (time - this.lastJumpPress < PHYS.bufferMs && time - this.lastGrounded < PHYS.coyoteMs) {
       b.setVelocityY(-PHYS.jumpVel); this.lastJumpPress = -1000; this.lastGrounded = -1000;
-      playSfx(this, Math.random() < 0.5 ? 'jump1' : 'jump2', { volume: 0.55 });
+      playSfx(this, SFX.jump, { volume: 0.55 });
       this.dust.explode(6, p.x, p.y + 88);
     } else if (jumpDown && !this.jumpHeld && !grounded && time - this.lastGrounded >= PHYS.coyoteMs && this.airJumpsLeft > 0) {
       this.airJumpsLeft--; b.setVelocityY(-PHYS.airJumpVel); this.lastJumpPress = -1000;
@@ -848,7 +881,7 @@ class Game extends Phaser.Scene {
     if (!jumpDown && this.jumpHeld && b.velocity.y < -200) b.setVelocityY(b.velocity.y * PHYS.jumpCut);
     this.jumpHeld = jumpDown;
 
-    if (grounded && !this.wasGrounded) { this.dust.explode(8, p.x, p.y + 90); playSfx(this, 'step', { volume: 0.5 }); }
+    if (grounded && !this.wasGrounded) { this.dust.explode(8, p.x, p.y + 90); playSfx(this, SFX.step, { volume: 0.5 }); }
     this.wasGrounded = grounded;
 
     if (!grounded) p.play(b.velocity.y < 0 ? 'jump' : 'fall', true);
@@ -856,7 +889,7 @@ class Game extends Phaser.Scene {
       p.play('run', true);
       p.anims.timeScale = Phaser.Math.Clamp(Math.abs(b.velocity.x) / PHYS.maxRun, 0.55, 1);
       this.stepT -= dt;
-      if (this.stepT <= 0) { playSfx(this, 'step', { volume: 0.22, rate: 0.9 + Math.random() * 0.2 }); this.stepT = 300; }
+      if (this.stepT <= 0) { playSfx(this, SFX.step, { volume: 0.22, rate: 0.9 + Math.random() * 0.2 }); this.stepT = 300; }
     } else p.play('idle', true);
 
     if (p.y > WORLD_H + 220) this.die();
@@ -923,19 +956,24 @@ class Overlay extends Phaser.Scene {
     const cx = W / 2;
     let items = [], buttons;
     if (mode === 'win') {
-      const fs = Math.min(W / 1280, H / 720) * (portrait ? 1.0 : 0.85);
-      this.board = this.add.image(cx, H / 2, 'victory_frame').setScale(portrait ? W * 0.98 / 1280 : fs);
-      const bh = this.board.displayHeight;
-      const top = H / 2 - bh / 2;
-      const title = this.add.image(cx, top + bh * 0.3, 'victoria_titulo').setScale(this.board.scale * 0.68);
+      // Marco de ramas a pantalla (como derrota) y contenido centrado y a escala de UI: no se corta en vertical
+      this.board = this.add.image(cx, H / 2, 'victory_frame');
+      if (portrait) this.board.setDisplaySize(W * 0.96, Math.min(H * 0.66, W * 0.96 * 1.3)); else this.board.setDisplaySize(W * 0.96, H * 0.94);
       const next = data.level < LEVELS.length - 1;
-      const done = this.add.text(cx, top + bh * 0.5, `${data.maquis} / ${data.total} maquis`, { fontFamily: FONT, fontSize: Math.round(18 * U), fontStyle: '700', color: '#e9d2b0' }).setOrigin(0.5).setShadow(0, 2, '#000', 6);
-      const sub = next ? null : this.add.text(cx, top + bh * 0.5 + 30, '¡Completaste los niveles del prototipo!', { fontFamily: FONT, fontSize: Math.round(13 * U), color: '#cfe0d6' }).setOrigin(0.5);
-      items = [title, done, sub].filter(Boolean);
+      const nb = next ? 3 : 2;
+      const blockH = 120 * U + 44 * U + nb * UIT.btnGap * U;
+      const yTop = H / 2 - blockH / 2;
+      const ts = Math.min(0.55 * U, W * 0.72 / 693);
+      const title = this.add.image(cx, yTop + 50 * U, 'victoria_titulo').setScale(ts);
+      const icon = this.add.image(0, yTop + 118 * U, 'maqui').setScale(0.32 * U);
+      const done = this.add.text(0, yTop + 118 * U, `${data.maquis} / ${data.total} maquis`, { fontFamily: FONT, fontSize: Math.round(17 * U), fontStyle: '700', color: GOLD }).setOrigin(0, 0.5).setShadow(0, 2, '#000', 6);
+      const rowW = icon.displayWidth + 8 * U + done.width; icon.setX(cx - rowW / 2 + icon.displayWidth / 2); done.setX(icon.x + icon.displayWidth / 2 + 8 * U);
+      const sub = next ? null : this.add.text(cx, yTop + 146 * U, '¡Completaste los niveles del prototipo!', { fontFamily: FONT, fontSize: Math.round(13 * U), color: '#cfe0d6' }).setOrigin(0.5);
+      items = [title, icon, done, sub].filter(Boolean);
       buttons = [...(next ? [{ id: 'next', label: 'Siguiente nivel' }] : []), { id: 'restart', label: 'Repetir nivel' }, { id: 'exit', label: 'Menú principal' }];
-      this.btnY = top + bh * (next ? 0.6 : 0.64); this.btnGap = UIT.btnGap * U;
-      title.setAlpha(0).setScale(title.scale * 0.85);
-      this.tweens.add({ targets: title, alpha: 1, scale: title.scale / 0.85, duration: 520, ease: 'Back.out', delay: 200 * D });
+      this.btnY = yTop + (next ? 164 : 184) * U; this.btnGap = UIT.btnGap * U;
+      title.setAlpha(0).setScale(ts * 0.85);
+      this.tweens.add({ targets: title, alpha: 1, scale: ts, duration: 520, ease: 'Back.out', delay: 200 * D });
     } else if (mode === 'dead') {
       this.board = this.add.image(cx, H / 2, 'defeat_frame');
       if (portrait) this.board.setDisplaySize(W * 0.96, Math.min(H * 0.62, W * 0.96 * 1.2)); else this.board.setDisplaySize(W * 0.96, H * 0.94);
@@ -990,6 +1028,7 @@ class Overlay extends Phaser.Scene {
   close(id) {
     if (this.closing) return; this.closing = true;
     const lvl = this.data_.level;
+    const fin = this.sound.get('final'); if (fin && id !== 'resume') this.tweens.add({ targets: fin, volume: 0, duration: 400, onComplete: () => this.sound.removeByKey('final') });
     const finish = () => {
       if (id === 'resume') { this.scene.resume('Game'); this.scene.stop(); return; }
       this.scene.stop('Game');
