@@ -21,7 +21,8 @@
      PICTURE: el canvas del juego a pantalla completa. COLOUR: teal profundo #0b1d1f.
      TYPE: Alegreya (la serif de la UI original). LAYOUT: canvas centrado 16:9. */
   html,body{margin:0;height:100%;background:#050d0f;overflow:hidden}
-  body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);box-sizing:border-box}
+  body{padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left);box-sizing:border-box}
+  html:fullscreen,html:-webkit-full-screen{background:#050d0f}
   body{display:flex;align-items:center;justify-content:center;touch-action:none;-webkit-user-select:none;user-select:none}
   #game{width:100%;height:100%}
   canvas{display:block}
@@ -29,6 +30,35 @@
 </head>
 <body>
 <div id="game"></div>
+<script>
+/* Pantalla completa con la API nativa del navegador.
+   Los navegadores solo la permiten dentro de un gesto real (toque/clic). Phaser procesa la entrada
+   fuera de ese gesto, así que el juego solo "pide" (RPR_FS.ask) y este listener nativo la ejecuta
+   en el touchend/click siguiente, que sí cuenta como gesto del usuario. */
+(function () {
+  var d = document, el = d.documentElement;
+  var req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+  var ext = d.exitFullscreen || d.webkitExitFullscreen || d.msExitFullscreen;
+  var pending = null;
+  var FS = window.RPR_FS = {
+    available: function () { return !!req && (d.fullscreenEnabled !== false) && (d.webkitFullscreenEnabled !== false || !!el.requestFullscreen); },
+    isOn: function () { return !!(d.fullscreenElement || d.webkitFullscreenElement); },
+    standalone: function () { return (window.matchMedia && matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) || !!navigator.standalone; },
+    ask: function (mode) { pending = mode || 'toggle'; },
+    run: function () {
+      if (!pending) return; var m = pending; pending = null;
+      try {
+        if (m === 'off' || (m === 'toggle' && FS.isOn())) { if (FS.isOn()) ext.call(d); return; }
+        if (!FS.isOn() && req) {
+          var p = req.call(el, { navigationUI: 'hide' });
+          if (p && p.then) p.then(function () { try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); } catch (e) {} }).catch(function () {});
+        }
+      } catch (e) {}
+    }
+  };
+  ['touchend', 'pointerup', 'click', 'keyup'].forEach(function (ev) { d.addEventListener(ev, FS.run, true); });
+})();
+</script>
 <script src="phaser.min.js"></script>
 <script src="game.js"></script>
 </body>

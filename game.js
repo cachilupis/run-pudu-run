@@ -137,12 +137,14 @@ function uiK(scene) {
 const UIT = { btn: 18, btnGap: 46, small: 12, hud: 16, title: 0.62, touch: 34, touchJump: 40 };
 const GOLD = '#c9a46c', CREAM = '#e6d3b1';
 const IS_TOUCH = () => ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || (window.matchMedia && matchMedia('(pointer: coarse)').matches);
-const STANDALONE = () => (window.matchMedia && matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) || navigator.standalone;
+const STANDALONE = () => window.RPR_FS.standalone();
+const FS_ON = () => window.RPR_FS.isOn();
+const FS_OK = () => window.RPR_FS.available();
 // En celular, al empezar a jugar se pide pantalla completa (si el navegador lo permite y no es la app instalada)
 function autoFullscreen(scene) {
-  if (!IS_TOUCH() || STANDALONE() || scene.scale.isFullscreen || !scene.scale.fullscreenAvailable) return;
+  if (!IS_TOUCH() || STANDALONE() || FS_ON() || !FS_OK()) return;
   if (store('rpr-fs') === '0') return;
-  try { scene.scale.startFullscreen(); } catch (e) {}
+  window.RPR_FS.ask('on');
 }
 const IOS_TIP = 'En iPhone: toca Compartir  →  "Agregar a inicio" y abre el juego desde ese ícono para verlo en pantalla completa.';
 function showToast(scene, msg) {
@@ -161,9 +163,9 @@ function makeFsButton(scene, U) {
   const fi = scene.add.graphics(); fi.lineStyle(2.2, 0xe6d3b1, 1);
   [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy]) => { fi.beginPath(); fi.moveTo(sx * 7, sy * 2); fi.lineTo(sx * 7, sy * 7); fi.lineTo(sx * 2, sy * 7); fi.strokePath(); });
   c.add([fb, fi]).setScale(U).setSize(48, 48).setInteractive();
-  c.on('pointerup', () => {
-    if (!scene.scale.fullscreenAvailable) { showToast(scene, IOS_TIP); return; }
-    try { if (scene.scale.isFullscreen) { scene.scale.stopFullscreen(); store('rpr-fs', '0'); } else { scene.scale.startFullscreen(); store('rpr-fs', '1'); } } catch (e) {}
+  c.on('pointerdown', () => {
+    if (!FS_OK()) { showToast(scene, IOS_TIP); return; }
+    store('rpr-fs', FS_ON() ? '0' : '1'); window.RPR_FS.ask('toggle');
   });
   return c;
 }
@@ -435,10 +437,10 @@ class Menu extends Phaser.Scene {
   }
   showOptions() {
     this.clearPanel(); this.view = 'options';
-    const fsOn = () => this.scale.isFullscreen;
+    const fsOn = () => FS_ON();
     const label = { sound: () => this.registry.get('muted') ? 'Sonido: no' : 'Sonido: sí', fs: () => fsOn() ? 'Pantalla completa: sí' : 'Pantalla completa: no' };
     const defs = [{ id: 'sound', label: label.sound() }];
-    if (this.scale.fullscreenAvailable || IS_TOUCH()) defs.push({ id: 'fs', label: STANDALONE() ? 'Pantalla completa: sí' : label.fs() });
+    if (FS_OK() || IS_TOUCH()) defs.push({ id: 'fs', label: STANDALONE() ? 'Pantalla completa: sí' : label.fs() });
     defs.push({ id: 'credits', label: 'Créditos' }, { id: 'back', label: 'Volver' });
     this.group = new ButtonGroup(this, defs, (id, b) => {
       if (id === 'sound') { toggleMute(this); b.setLabel(label.sound()); }
@@ -448,8 +450,8 @@ class Menu extends Phaser.Scene {
     }, this.btnOpts());
     this.group.opts.immediate = id => {
       if (id !== 'fs') return;
-      if (!this.scale.fullscreenAvailable) { if (!STANDALONE()) showToast(this, IOS_TIP); return; }
-      try { if (fsOn()) { this.scale.stopFullscreen(); store('rpr-fs', '0'); } else { this.scale.startFullscreen(); store('rpr-fs', '1'); } } catch (e) {}
+      if (!FS_OK()) { if (!STANDALONE()) showToast(this, IOS_TIP); return; }
+      store('rpr-fs', fsOn() ? '0' : '1'); window.RPR_FS.ask('toggle');
     };
     this.group.items.forEach(b => { if (b.id === 'sound' || b.id === 'fs') b.keepOpen = true; });
     this.place(this.group);
