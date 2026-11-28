@@ -26,7 +26,7 @@ const ANIM = { run: [0,1,2,3,4,5,6,7,8,9,10], idle: [6], jump: [8], fall: [10] }
 // ---------- Niveles ----------
 const LEVELS = [
   {
-    name: 'Nivel 1 · Bosque', music: 'music', mood: 'day', width: 7400, sky: [0x5d93a9, 0x73adc5],
+    name: 'Nivel 1 · Bosque', music: 'music', amb: 'birds', mood: 'day', width: 7400, sky: [0x5d93a9, 0x73adc5],
     bg: [['w1_far', 0.02], ['b2_clouds', 0.04, 7], ['w1_mount', 0.12], ['w1_trees', 0.3], ['w1_near', 0.55]],
     rays: { layer: 'w1_mount', peaks: [940, 2900], y: 190, flips: [false, true], boost: 1.7 },
     ground: [[0,1450],[1700,2750],[3020,3560],[4000,5050],[5420,7400]],
@@ -46,7 +46,7 @@ const LEVELS = [
     },
   },
   {
-    name: 'Nivel 2 · Cordillera', music: 'music3', mood: 'day', width: 7800, sky: [0x5f9cb6, 0x73adc5], skyFill: true,
+    name: 'Nivel 2 · Cordillera', music: 'music3', amb: 'amb3', mood: 'day', width: 7800, sky: [0x5f9cb6, 0x73adc5], skyFill: true,
     bg: [['b2_clouds', 0.03, 9], ['b2_mount', 0.08], ['b2_cliff', 0.18], ['b2_trunk', 0.3], ['b2_tree', 0.5]],
     rays: { layer: 'b2_mount', peaks: [830, 3010], y: 300, flips: [false, true], boost: 1.25 },
     ground: [[0,1200],[1500,2400],[2800,3300],[3900,4800],[5200,5900],[6400,7800]],
@@ -67,7 +67,7 @@ const LEVELS = [
     },
   },
   {
-    name: 'Nivel 3 · Bosque nocturno', music: 'music2', mood: 'night', width: 8200, sky: [0x2b2f63, 0x3d4380],
+    name: 'Nivel 3 · Bosque nocturno', music: 'music2', amb: 'amb1', mood: 'night', width: 8200, sky: [0x2b2f63, 0x3d4380],
     tint: 0xa3a6e6, playerTint: 0xd6d6ff,
     bg: [['w2_far', 0.03], ['w2_mid', 0.1], ['w2_rays', 0.1], ['w2_near', 0.22], ['w2_front', 0.4]],
     ground: [[0,1300],[1650,2300],[2900,3500],[4300,5000],[5600,6300],[6900,8200]],
@@ -104,7 +104,7 @@ function startMusic(scene, key, amb = 'birds', fade = 5000) {
     const curA = scene.registry.get('ambKey');
     if (curA !== amb || !scene.sound.get(amb)) {
       if (curA) scene.sound.removeByKey(curA);
-      fadeIn(scene, scene.sound.add(amb, { loop: true }), amb === 'birds' ? 0.3 : 0.16, 1500);
+      fadeIn(scene, scene.sound.add(amb, { loop: true }), ({ birds: 0.3, amb3: 0.28, amb1: 0.35, river: 0.16 })[amb] || 0.25, 1500);
       scene.registry.set('ambKey', amb);
     }
     const cur = scene.registry.get('musicKey');
@@ -295,7 +295,7 @@ class Preload extends Phaser.Scene {
      'fol_0396','fol_0397','fol_0398','fol_0399','fol_0400','fol_0401']
       .forEach(k => this.load.image(k, A + k + '.png'));
     this.load.spritesheet('pudu', A + 'pudu_run.png', { frameWidth: 177, frameHeight: 208 });
-    ['music','music2','music3','final','jump3','step2','step3','death2','river','birds','jump1','jump2','death','step','click','bell'].forEach(k => this.load.audio(k, A + k + '.mp3'));
+    ['music','music2','music3','final','jump3','step2','step3','death2','river','birds','amb1','amb3','jump1','jump2','death','step','click','bell'].forEach(k => this.load.audio(k, A + k + '.mp3'));
   }
   create() {
     const mk = (key, frames, rate, repeat) => this.anims.create({ key, frames: this.anims.generateFrameNumbers('pudu', { frames }), frameRate: rate, repeat });
@@ -484,7 +484,7 @@ class Game extends Phaser.Scene {
     // la escena se reutiliza entre niveles: limpiar referencias del nivel anterior
     this.front = []; this.rayGroups = this.clouds = this.leaves = this.fireflies = this.sun = this.touchUI = null; this.rootDefs = [];
     this.state = 'play'; this.maquis = 0;
-    this.registry.set('wantMusic', L.music); this.registry.set('wantAmb', L.mood === 'day' ? 'birds' : 'river');
+    this.registry.set('wantMusic', L.music); this.registry.set('wantAmb', L.amb);
     this.physics.world.setBounds(0, -600, L.width, DEEP + 600);
     this.physics.world.gravity.y = PHYS.gravity;
 
@@ -656,7 +656,7 @@ class Game extends Phaser.Scene {
     cam.fadeIn(350, 0, 0, 0);
     this.layout();
     onResize(this, () => this.layout());
-    startMusic(this, L.music, L.mood === 'day' ? 'birds' : 'river');
+    startMusic(this, L.music, L.amb);
   }
 
   // ---- Vegetación orgánica sobre el suelo: grupos irregulares de pastos, helechos y arbustos del tileset,
