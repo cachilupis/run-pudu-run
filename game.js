@@ -189,6 +189,74 @@ const Ranking = {
   bestLocal(level) { try { return JSON.parse(store('rpr-best-' + level) || 'null'); } catch (e) { return null; } },
   saveLocal(level, e) { const b = this.bestLocal(level); if (!b || e.score > b.score) { store('rpr-best-' + level, JSON.stringify(e)); return true; } return false; },
 };
+// ---------- Estrellas (maquis dorados) por nivel ----------
+// ★ terminar · ★ al menos 85% de los maquis · ★ bajo el tiempo objetivo
+const STAR_T = [32, 34, 36];
+const STAR_PCT = 0.85;
+function starsFor(r) { return 1 + (r.maquis >= Math.ceil(r.total * STAR_PCT) ? 1 : 0) + (r.time <= STAR_T[r.level] ? 1 : 0); }
+const Stars = {
+  all() { try { return JSON.parse(store('rpr-stars') || '{}') || {}; } catch (e) { return {}; } },
+  get(level) { return this.all()[level] || 0; },
+  total() { const a = this.all(); return Object.values(a).reduce((s, v) => s + (+v || 0), 0); },
+  save(level, n) { const a = this.all(); if (n > (a[level] || 0)) { a[level] = n; store('rpr-stars', JSON.stringify(a)); return true; } return false; },
+};
+// ---------- Galería: contenido descargable que se desbloquea con estrellas ----------
+const GALLERY = [
+  { id: 'fondo_bosque', name: 'Fondo · Bosque', need: 2 },
+  { id: 'fondo_cordillera', name: 'Fondo · Cordillera', need: 4 },
+  { id: 'fondo_nocturno', name: 'Fondo · Bosque nocturno', need: 6 },
+  { id: 'portada', name: 'Ilustración de portada', need: 9 },
+];
+function downloadArt(item) {
+  const mobile = IS_TOUCH() && Math.min(screen.width, screen.height) < 900;
+  const file = `assets/descargas/${item.id}_${mobile ? '1080x1920' : '1920x1080'}.jpg`;
+  const a = document.createElement('a');
+  a.href = file; a.download = `run-pudu-run_${item.id}_${mobile ? 'celular' : 'escritorio'}.jpg`;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+// ---------- Tarjeta para compartir (1080×1350, vertical tipo Instagram) ----------
+const SITE = 'run-pudu-run.vercel.app';
+function makeCard(scene, r) {
+  const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1350;
+  const c = cv.getContext('2d'), img = k => scene.textures.get(k).getSourceImage();
+  c.drawImage(img('card_L' + r.level), 0, 0);
+  const x = 72, sh = (b = 10) => { c.shadowColor = 'rgba(0,0,0,0.75)'; c.shadowBlur = b; c.shadowOffsetY = 3; };
+  c.textBaseline = 'alphabetic'; sh();
+  c.fillStyle = CREAM; c.font = `700 46px ${FONT}`; c.fillText(LEVELS[r.level].name, x, 520);
+  const gold = img('maqui_gold'), st = r.stars || 1;
+  for (let i = 0; i < 3; i++) {
+    c.save(); if (i >= st) { c.globalAlpha = 0.28; c.filter = 'grayscale(1) brightness(0.7)'; }
+    c.drawImage(gold, x - 14 + i * 112, 548, 120, 120); c.restore();
+  }
+  sh(14); c.fillStyle = GOLD; c.font = `800 150px ${FONT}`;
+  c.fillText(r.score.toLocaleString('es-CL'), x, 830);
+  c.font = `700 44px ${FONT}`; c.fillText('puntos', x + 6, 886);
+  c.fillStyle = CREAM; c.font = `700 40px ${FONT}`;
+  c.fillText(`Tiempo  ${fmtTime(r.time)}`, x, 976);
+  c.drawImage(img('maqui'), x - 4, 1004, 52, 52); c.fillText(`${r.maquis} / ${r.total} maquis`, x + 58, 1044);
+  c.fillStyle = '#ffffff'; c.font = `700 44px ${FONT}`; c.fillText('¿Me superas?', x, 1196);
+  c.fillStyle = '#9fc7b8'; c.font = `500 32px ${FONT}`; c.fillText(SITE, x, 1246);
+  return cv;
+}
+window.RPR_CARD = r => Promise.resolve(makeCard(game.scene.getScene('Overlay'), r));
+function cardFile(scene, r) {
+  return new Promise(res => {
+    try { makeCard(scene, r).toBlob(b => res(b ? new File([b], `run-pudu-run_${r.score}.jpg`, { type: 'image/jpeg' }) : null), 'image/jpeg', 0.9); }
+    catch (e) { res(null); }
+  });
+}
+// Se llama dentro del gesto del usuario: compartir nativo (celular) o descarga de la imagen
+function shareCard(file, r) {
+  if (!file) return false;
+  const text = `Hice ${r.score.toLocaleString('es-CL')} pts en Run Pudu Run · ${LEVELS[r.level].name}. ¿Me superas? https://${SITE}`;
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    navigator.share({ files: [file], title: 'Run Pudu Run', text }).catch(() => {});
+    return true;
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  return true;
+}
 function onResize(scene, fn) {
   scene.scale.on('resize', fn, scene);
   scene.events.once('shutdown', () => scene.scale.off('resize', fn, scene));
@@ -316,6 +384,8 @@ class Preload extends Phaser.Scene {
      'cover_shadow','maqui_gold','fg_fern','fg_bush','fg_0396','fg_0399','fg_0397','soft_bush','soft_fern',
      'fol_0396','fol_0397','fol_0398','fol_0399','fol_0400','fol_0401']
       .forEach(k => this.load.image(k, A + k + '.png'));
+    ['card_L0', 'card_L1', 'card_L2'].forEach(k => this.load.image(k, A + k + '.jpg'));
+    GALLERY.forEach(g => this.load.image('thumb_' + g.id, A + 'descargas/thumb_' + g.id + '.webp'));
     this.load.spritesheet('pudu', A + 'pudu_run.png', { frameWidth: 177, frameHeight: 208 });
     ['music','music2','music3','final','jump3','step2','step3','death2','river','birds','amb1','amb3','jump1','jump2','death','step','click','bell'].forEach(k => this.load.audio(k, A + k + '.mp3'));
   }
@@ -342,7 +412,7 @@ class Menu extends Phaser.Scene {
     const artX = portrait ? W / 2 : W * 0.68;
     // Vertical: ilustración + logo + botones deben caber sin superponerse con la ayuda inferior
     const pLogoS = Math.min(0.75, W * 0.62 / 560, H * 0.22 / 501);
-    const pLogoH = 501 * pLogoS, avail = H - (4 * UIT.btnGap * U + 20 * U) - 40 * U - 16;
+    const pLogoH = 501 * pLogoS, avail = H - (5 * UIT.btnGap * U + 20 * U) - 40 * U - 16;
     const artScale = portrait ? Math.min(W * 0.9 / 620, (avail - pLogoH * 0.55) / 900) : Math.min(H * 0.94 / 900, W * 0.5 / 620);
     const artTop = portrait ? 16 + Math.max(0, (avail - (900 * artScale + pLogoH * 0.55)) / 2) : H - 900 * artScale;
     // Fondo: el mismo bosque del juego en parallax lento, oscurecido para que la ilustración y el logo destaquen
@@ -408,9 +478,21 @@ class Menu extends Phaser.Scene {
 
     // Columna izquierda: logo + botones
     const colX = portrait ? W / 2 : W * 0.29;
-    const logoS = portrait ? pLogoS : Math.min(0.8, H * 0.5 / 501, W * 0.34 / 560);
-    const logoY = portrait ? artTop + 900 * artScale + pLogoH * 0.05 : H * 0.3;
-    const logo = this.add.image(colX, logoY, 'logo').setScale(logoS * 0.85).setAlpha(0);
+    // Horizontal: logo + 5 botones + ayuda deben caber en el alto (celulares acostados incluidos)
+    const nMain = 5;
+    this.gap = UIT.btnGap * U;
+    let logoS, logoY;
+    if (portrait) { logoS = pLogoS; logoY = artTop + 900 * artScale + pLogoH * 0.05; }
+    else {
+      const fixed = () => 110 * U + (nMain - 1) * this.gap + 18;
+      let lh = Math.min(400, H * 0.5, W * 0.34 / 560 * 501, H - fixed());
+      if (lh < 140) { this.gap = 38 * U; lh = Math.max(96, Math.min(400, H - fixed())); }
+      logoS = lh / 501;
+      const total = lh + 34 * U + (nMain - 1) * this.gap + 22 * U;
+      logoY = Math.max(10, (H - 40 * U - total) / 2) + lh / 2;
+    }
+    const logo = this.logo = this.add.image(colX, logoY, 'logo').setScale(logoS * 0.85).setAlpha(0);
+    this.logoBottom = logoY + 501 * logoS * 0.5;
     this.tweens.add({ targets: logo, alpha: 1, scale: logoS, duration: 700, delay: 250, ease: 'Back.out' });
     this.btnY = portrait ? logoY + pLogoH * 0.5 + 28 * U : logoY + 501 * logoS * 0.5 + 34 * U;
     this.portrait = portrait;
@@ -432,15 +514,18 @@ class Menu extends Phaser.Scene {
   // ---- Navegación del menú: principal / niveles / opciones / créditos ----
   clearPanel() { if (this.group) { this.group.destroy(); this.group = null; } (this.panel || []).forEach(o => o.destroy()); this.panel = []; }
   btnOpts() { return { size: UIT.btn * this.U }; }
-  place(group, delay = 0) { group.layout(this.colX, this.btnY, UIT.btnGap * this.U); group.intro(delay); }
+  place(group, delay = 0) { this.showLogo(true); group.layout(this.colX, this.btnY, this.gap); group.intro(delay); }
+  // en pantallas bajas el ranking y la galería ocupan el espacio del logo: se desvanece mientras tanto
+  showLogo(on) { if (!this.logo) return; this.tweens.killTweensOf(this.logo); this.tweens.add({ targets: this.logo, alpha: on ? 1 : 0, duration: 260 }); }
   showMain(delay = 0) {
     this.clearPanel();
     this.group = new ButtonGroup(this, [
       { id: 'play', label: 'Nueva partida' },
       { id: 'levels', label: 'Elegir nivel' },
       { id: 'ranking', label: 'Ranking' },
+      { id: 'gallery', label: 'Galería' },
       { id: 'options', label: 'Opciones' },
-    ], id => { if (id === 'play') this.startLevel(0); else if (id === 'levels') this.showLevels(); else if (id === 'ranking') this.showRanking(0); else this.showOptions(); },
+    ], id => { if (id === 'play') this.startLevel(0); else if (id === 'levels') this.showLevels(); else if (id === 'ranking') this.showRanking(0); else if (id === 'gallery') this.showGallery(); else this.showOptions(); },
       { ...this.btnOpts(), immediate: id => { if (id === 'play') autoFullscreen(this); } });
     this.place(this.group, delay);
   }
@@ -450,11 +535,29 @@ class Menu extends Phaser.Scene {
     this.clearPanel(); this.view = 'levels';
     let done = []; try { done = JSON.parse(store('rpr-done') || '[]'); } catch (e) {}
     this.group = new ButtonGroup(this, [
-      ...LEVELS.map((l, i) => ({ id: 'L' + i, label: l.name + (done.includes(i) ? '  ✓' : '') })),
+      ...LEVELS.map((l, i) => ({ id: 'L' + i, label: l.name })),
       { id: 'back', label: 'Volver' },
     ], id => { if (id === 'back') this.showMain(); else this.startLevel(+id.slice(1)); },
       { ...this.btnOpts(), immediate: id => { if (id !== 'back') autoFullscreen(this); } });
     this.place(this.group);
+    // estrellas ganadas por nivel (maquis dorados) a la derecha de cada nivel
+    const U = this.U, st = Stars.all();
+    this.group.items.forEach((b, i) => {
+      if (i >= LEVELS.length) return;
+      const x0 = b.x + b.pill.width * b.k / 2 + 4 * U;
+      for (let j = 0; j < 3; j++) {
+        const on = j < (st[i] || 0);
+        const m = this.add.image(x0 + j * 19 * U, b.y, 'maqui_gold').setScale(0.085 * U).setAlpha(0);
+        if (!on) m.setTint(0x33424a);
+        this.tweens.add({ targets: m, alpha: on ? 1 : 0.55, duration: 300, delay: 150 + i * 70 + j * 40 });
+        this.panel.push(m);
+      }
+    });
+    const tot = this.add.text(this.colX, this.btnY + LEVELS.length * this.gap + this.gap * 0.62 + 8 * U, `Estrellas: ${Stars.total()} / ${LEVELS.length * 3}`,
+      { fontFamily: FONT, fontSize: Math.round(12 * U), fontStyle: '700', color: '#9fc7b8' }).setOrigin(0.5).setAlpha(0);
+    this.group.items[LEVELS.length].setPos(this.colX, this.btnY + LEVELS.length * this.gap + 14 * U);
+    tot.setY(this.btnY + (LEVELS.length + 1) * this.gap - 2 * U);
+    this.tweens.add({ targets: tot, alpha: 0.9, duration: 400, delay: 350 }); this.panel.push(tot);
   }
   showOptions() {
     this.clearPanel(); this.view = 'options';
@@ -495,6 +598,7 @@ class Menu extends Phaser.Scene {
     this.group.items.forEach(b => b.keepOpen = b.id !== 'back');
     const top = y0 + 42 * U;
     bb.setPos(x, top + rows * gap + 22 * U);
+    this.showLogo(y0 - 24 * U > this.logoBottom);
     this.group.select(3, true);
     const add = (t, yy, color = GOLD, size = 15) => { const o = this.add.text(x, yy, t, { fontFamily: FONT, fontSize: Math.round(size * U), fontStyle: '700', color }).setOrigin(0.5).setShadow(0, 2, '#000', 4); this.panel.push(o); return o; };
     const loading = add('Cargando…', top + gap * 2, CREAM);
@@ -512,6 +616,43 @@ class Menu extends Phaser.Scene {
       if (this.rankToken !== token || this.view !== 'ranking') return;
       loading.setText('Ranking en línea no disponible por ahora').setColor(CREAM);
     });
+  }
+  // Galería: fondos e ilustración descargables; se desbloquean juntando estrellas (maquis dorados)
+  showGallery() {
+    this.clearPanel(); this.view = 'gallery';
+    const U = this.U, x = this.colX, H = this.scale.height, have = Stars.total();
+    const tw = Math.min(132 * U, (this.portrait ? this.scale.width * 0.8 : this.scale.width * 0.36) / 2 - 10 * U), th = tw * 9 / 16;
+    const cellH = th + 34 * U, gx = tw + 18 * U;
+    const blockH = 30 * U + 2 * cellH + 12 * U + 50 * U;
+    const y0 = Math.max(16 * U, Math.min(this.btnY - 6 * U, H - 40 * U - blockH));
+    this.showLogo(y0 - 20 * U > this.logoBottom);
+    const head = this.add.text(x, y0, `Galería · ${have} / ${LEVELS.length * 3} estrellas`, { fontFamily: FONT, fontSize: Math.round(15 * U), fontStyle: '700', color: GOLD }).setOrigin(0.5).setShadow(0, 2, '#000', 4);
+    this.panel.push(head);
+    GALLERY.forEach((g, i) => {
+      const cx = x + (i % 2 ? 1 : -1) * gx / 2, cy = y0 + 30 * U + Math.floor(i / 2) * cellH + th / 2;
+      const open = have >= g.need;
+      const frame = this.add.rectangle(cx, cy, tw + 6 * U, th + 6 * U, 0x081a1a).setStrokeStyle(2 * U, open ? 0xc9a46c : 0x3a4c4c);
+      const im = this.add.image(cx, cy, 'thumb_' + g.id).setDisplaySize(tw, th);
+      if (!open) im.setTint(0x2a3436);
+      const lab = this.add.text(cx, cy + th / 2 + 14 * U, open ? g.name : `${g.need} estrellas`, { fontFamily: FONT, fontSize: Math.round(11 * U), fontStyle: '700', color: open ? CREAM : '#8aa39a' }).setOrigin(0.5);
+      const parts = [frame, im, lab];
+      if (!open) parts.push(this.add.image(cx, cy, 'maqui_gold').setScale(0.16 * U).setTint(0x7d8c86).setAlpha(0.85));
+      else {
+        const dl = this.add.text(cx + tw / 2 - 6 * U, cy + th / 2 - 6 * U, '↓', { fontFamily: FONT, fontSize: Math.round(16 * U), fontStyle: '800', color: '#ffffff', backgroundColor: '#1d3b3a', padding: { x: 5 * U, y: 1 * U } }).setOrigin(1);
+        parts.push(dl);
+        im.setInteractive({ useHandCursor: true });
+        im.on('pointerover', () => { frame.setStrokeStyle(3 * U, 0xffd27a); this.tweens.add({ targets: im, displayWidth: tw * 1.04, displayHeight: th * 1.04, duration: 140 }); });
+        im.on('pointerout', () => { frame.setStrokeStyle(2 * U, 0xc9a46c); this.tweens.add({ targets: im, displayWidth: tw, displayHeight: th, duration: 140 }); });
+        im.on('pointerup', () => { playSfx(this, 'click', { volume: 0.5 }); downloadArt(g); showToast(this, 'Descargando ' + g.name + '…'); });
+      }
+      parts.forEach(o => { const a = o.alpha; o.setAlpha(0); this.tweens.add({ targets: o, alpha: a, duration: 320, delay: 80 + i * 70 }); });
+      this.panel.push(...parts);
+    });
+    const hint = this.add.text(x, y0 + 30 * U + 2 * cellH + 2 * U, have < 9 ? 'Gana estrellas en cada nivel para desbloquear más arte' : '¡Desbloqueaste todo el arte!', { fontFamily: FONT, fontSize: Math.round(11 * U), color: '#9fbdb2' }).setOrigin(0.5);
+    this.panel.push(hint);
+    this.group = new ButtonGroup(this, [{ id: 'back', label: 'Volver' }], () => this.showMain(), this.btnOpts());
+    this.group.layout(x, y0 + 30 * U + 2 * cellH + 34 * U, 0); this.group.intro(0);
+    this.input.keyboard.once('keydown-ESC', () => { if (this.view === 'gallery') this.showMain(); });
   }
   // Créditos según el diseño de la carpeta UI: "‹ Créditos" y la lista en dorado
   showCredits() {
@@ -901,6 +1042,11 @@ class Game extends Phaser.Scene {
     const secs = Math.round(this.elapsed * 10) / 10;
     this.result = { level: this.levelIndex, maquis: this.maquis, total: this.maquiTotal, time: secs, score: calcScore(this.levelIndex, this.maquis, secs) };
     this.result.record = Ranking.saveLocal(this.levelIndex, this.result);
+    const before = Stars.total();
+    this.result.stars = starsFor(this.result);
+    Stars.save(this.levelIndex, this.result.stars);
+    const after = Stars.total();
+    this.result.unlocked = GALLERY.filter(g => g.need > before && g.need <= after).map(g => g.name);
     this.time.delayedCall(900, () => this.openOverlay('win'));
   }
   openOverlay(mode) {
@@ -993,7 +1139,7 @@ class Game extends Phaser.Scene {
 class Overlay extends Phaser.Scene {
   constructor() { super('Overlay'); }
   create(data) {
-    this.data_ = data;
+    this.data_ = data; this.btnX = null; this.card = null;
     const { mode } = data;
     const { width: W, height: H } = this.scale;
     const instant = !!data.instant, D = instant ? 0 : 1;
@@ -1048,32 +1194,58 @@ class Overlay extends Phaser.Scene {
     const cx = W / 2;
     let items = [], buttons;
     if (mode === 'win') {
-      // Marco de ramas a pantalla (como derrota) y contenido centrado y a escala de UI: no se corta en vertical
+      // Marco de ramas a pantalla; contenido en una columna, o en dos si la pantalla es baja (celular acostado)
       this.board = this.add.image(cx, H / 2, 'victory_frame');
-      if (portrait) this.board.setDisplaySize(W * 0.96, Math.min(H * 0.66, W * 0.96 * 1.3)); else this.board.setDisplaySize(W * 0.96, H * 0.94);
+      if (portrait) this.board.setDisplaySize(W * 0.96, Math.min(H * 0.7, W * 0.96 * 1.36)); else this.board.setDisplaySize(W * 0.96, H * 0.94);
       const next = data.level < LEVELS.length - 1;
-      const nb = next ? 3 : 2;
-      const res = data.result || { maquis: data.maquis, total: data.total, time: 0, score: 0 };
-      const blockH = 170 * U + 44 * U + nb * UIT.btnGap * U;
-      const yTop = H / 2 - blockH / 2;
-      const ts = Math.min(0.55 * U, W * 0.72 / 693);
-      const title = this.add.image(cx, yTop + 46 * U, 'victoria_titulo').setScale(ts);
-      // fila de estadísticas: maquis · tiempo
+      const res = data.result || { level: data.level, maquis: data.maquis, total: data.total, time: 0, score: 0, stars: 1 };
+      buttons = [...(next ? [{ id: 'next', label: 'Siguiente nivel' }] : []), { id: 'share', label: 'Compartir puntaje' }, { id: 'restart', label: 'Repetir nivel' }, { id: 'exit', label: 'Menú principal' }];
+      const nb = buttons.length, gapB = UIT.btnGap * U;
+      const infoH = 222 * U, btnsH = (nb - 1) * gapB + 22 * U;
+      const twoCol = !portrait && infoH + 30 * U + btnsH > H * 0.84;
+      this.btnGap = gapB;
+      let ix, yTop;
+      if (twoCol) {
+        ix = W / 2 - W * 0.17; yTop = H / 2 - infoH / 2 + 8 * U;
+        this.btnX = W / 2 + W * 0.2; this.btnY = H / 2 - (nb - 1) * gapB / 2;
+      } else {
+        ix = cx; yTop = H / 2 - (infoH + 30 * U + btnsH) / 2;
+        this.btnX = cx; this.btnY = yTop + infoH + 30 * U;
+      }
+      const ts = Math.min(0.55 * U, (twoCol ? W * 0.4 : W * 0.72) / 693);
+      const title = this.add.image(ix, yTop + 40 * U, 'victoria_titulo').setScale(ts);
+      // estrellas: tres maquis dorados que aparecen en secuencia
+      const stars = [];
+      for (let i = 0; i < 3; i++) {
+        const on = i < (res.stars || 1), sx = ix + (i - 1) * 46 * U, sy = yTop + 104 * U - (i === 1 ? 6 * U : 0);
+        const st = this.add.image(sx, sy, 'maqui_gold').setScale(on ? 0.01 : 0.17 * U);
+        if (!on) st.setTint(0x2f3c40).setAlpha(0.7);
+        else {
+          const gl = this.add.image(sx, sy, 'glow').setTint(0xffd27a).setBlendMode('ADD').setAlpha(0).setScale(0.32 * U);
+          this.tweens.add({ targets: gl, alpha: 0.75, duration: 500, delay: (650 + i * 260) * D });
+          this.tweens.add({ targets: gl, alpha: 0.45, duration: 1600, yoyo: true, repeat: -1, delay: (1200 + i * 260) * D, ease: 'Sine.inOut' });
+          st.setDepth(1);
+        }
+        if (on) this.tweens.add({ targets: st, scale: 0.19 * U, duration: 420, delay: (650 + i * 260) * D, ease: 'Back.out',
+          onStart: () => playSfx(this, 'click', { volume: 0.5, rate: 1.1 + i * 0.15 }) });
+        stars.push(st);
+      }
       const stat = `${res.maquis} / ${res.total} maquis   ·   ${fmtTime(res.time)}`;
-      const icon = this.add.image(0, yTop + 106 * U, 'maqui').setScale(0.32 * U);
-      const done = this.add.text(0, yTop + 106 * U, stat, { fontFamily: FONT, fontSize: Math.round(16 * U), fontStyle: '700', color: CREAM }).setOrigin(0, 0.5).setShadow(0, 2, '#000', 6);
-      const rowW = icon.displayWidth + 8 * U + done.width; icon.setX(cx - rowW / 2 + icon.displayWidth / 2); done.setX(icon.x + icon.displayWidth / 2 + 8 * U);
-      // puntaje: cuenta hacia arriba
-      const scoreTxt = this.add.text(cx, yTop + 140 * U, '0', { fontFamily: FONT, fontSize: Math.round(26 * U), fontStyle: '800', color: GOLD }).setOrigin(0.5).setShadow(0, 2, '#000', 6);
+      const icon = this.add.image(0, yTop + 148 * U, 'maqui').setScale(0.3 * U);
+      const done = this.add.text(0, yTop + 148 * U, stat, { fontFamily: FONT, fontSize: Math.round(15 * U), fontStyle: '700', color: CREAM }).setOrigin(0, 0.5).setShadow(0, 2, '#000', 6);
+      const rowW = icon.displayWidth + 8 * U + done.width; icon.setX(ix - rowW / 2 + icon.displayWidth / 2); done.setX(icon.x + icon.displayWidth / 2 + 8 * U);
+      const scoreTxt = this.add.text(ix, yTop + 182 * U, '0', { fontFamily: FONT, fontSize: Math.round(26 * U), fontStyle: '800', color: GOLD }).setOrigin(0.5).setShadow(0, 2, '#000', 6);
       const counter = { v: 0 };
       this.tweens.add({ targets: counter, v: res.score, duration: 1100, delay: 400 * D, ease: 'Cubic.out', onUpdate: () => scoreTxt.setText(Math.round(counter.v).toLocaleString('es-CL') + ' pts') });
-      const sub = res.record ? this.add.text(cx, yTop + 166 * U, '¡Nuevo récord personal!', { fontFamily: FONT, fontSize: Math.round(13 * U), fontStyle: '700', color: '#cfe0d6' }).setOrigin(0.5) : null;
+      const subMsg = (res.unlocked && res.unlocked.length) ? `Desbloqueaste en Galería: ${res.unlocked.join(', ')}` : res.record ? '¡Nuevo récord personal!' : '';
+      const sub = subMsg ? this.add.text(ix, yTop + 212 * U, subMsg, { fontFamily: FONT, fontSize: Math.round(12 * U), fontStyle: '700', color: res.unlocked && res.unlocked.length ? '#ffd27a' : '#cfe0d6', align: 'center', wordWrap: { width: (twoCol ? W * 0.36 : W * 0.8) } }).setOrigin(0.5, 0.5) : null;
       this.time.delayedCall(1600 * D + 50, () => this.offerRanking(res));
-      items = [title, icon, done, scoreTxt, sub].filter(Boolean);
-      buttons = [...(next ? [{ id: 'next', label: 'Siguiente nivel' }] : []), { id: 'restart', label: 'Repetir nivel' }, { id: 'exit', label: 'Menú principal' }];
-      this.btnY = yTop + 214 * U; this.btnGap = UIT.btnGap * U;
+      // la imagen para compartir se prepara antes, así el botón comparte dentro del mismo toque
+      cardFile(this, res).then(f => { this.card = f; });
+      items = [title, ...stars, icon, done, scoreTxt, sub].filter(Boolean);
       title.setAlpha(0).setScale(ts * 0.85);
       this.tweens.add({ targets: title, alpha: 1, scale: ts, duration: 520, ease: 'Back.out', delay: 200 * D });
+      this.winRes = res;
     } else if (mode === 'dead') {
       this.board = this.add.image(cx, H / 2, 'defeat_frame');
       if (portrait) this.board.setDisplaySize(W * 0.96, Math.min(H * 0.62, W * 0.96 * 1.2)); else this.board.setDisplaySize(W * 0.96, H * 0.94);
@@ -1118,10 +1290,15 @@ class Overlay extends Phaser.Scene {
     }
     this.group = new ButtonGroup(this, buttons, (id, b) => {
       if (id === 'sound') { toggleMute(this.scene.get('Game')); b.setLabel(this.registry.get('muted') ? 'Sonido: no' : 'Sonido: sí'); return; }
+      if (id === 'share') return;
       this.close(id);
     }, { size: UIT.btn * U * (mode === 'pause' ? Math.min(1, this.board.scale / (430 * U / 606)) : 1) });
-    this.group.items.forEach(b => { if (b.id === 'sound') b.keepOpen = true; });
-    this.group.layout(cx, this.btnY, this.btnGap);
+    this.group.items.forEach(b => { if (b.id === 'sound' || b.id === 'share') b.keepOpen = true; });
+    this.group.opts.immediate = id => {
+      if (id !== 'share') return;
+      if (!shareCard(this.card, this.winRes)) showToast(this, 'Preparando la imagen… intenta de nuevo');
+    };
+    this.group.layout(this.btnX || cx, this.btnY, this.btnGap);
     if (!instant) this.group.intro(300);
     onResize(this, () => { const d = { ...this.data_, instant: true }; this.scene.restart(d); });
   }
