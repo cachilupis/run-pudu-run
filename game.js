@@ -175,20 +175,65 @@ function makeFsButton(scene, U) {
 const PAR = [90, 95, 100];
 function calcScore(level, maquis, seconds) { return 1000 + maquis * 50 + Math.max(0, Math.round((PAR[level] - seconds) * 20)); }
 function fmtTime(sec) { const m = Math.floor(sec / 60), s = sec - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); }
+// Id anónimo por navegador: sirve para el ranking (una marca por jugador) y para métricas agregadas
+const UID = (() => { let u = store('rpr-uid'); if (!u || !/^[a-z0-9]{8,24}$/.test(u)) { u = (Date.now().toString(36) + Math.random().toString(36).slice(2, 10)).slice(0, 18); store('rpr-uid', u); } return u; })();
+// Métricas anónimas (sin datos personales): inicio de nivel, muertes, victorias, abandonos, compartidos, descargas
+function track(e, data = {}) {
+  try {
+    const payload = JSON.stringify({ uid: UID, e, ...data });
+    if (navigator.sendBeacon && navigator.sendBeacon('/api/event', payload)) return;
+    fetch('/api/event', { method: 'POST', body: payload, keepalive: true }).catch(() => {});
+  } catch (err) {}
+}
 const Ranking = {
   async top(level) {
-    const r = await fetch('/api/scores?level=' + level, { cache: 'no-store' });
+    const r = await fetch('/api/scores?level=' + level + '&uid=' + UID, { cache: 'no-store' });
     if (!r.ok) throw new Error('ranking ' + r.status);
-    return (await r.json()).scores || [];
+    const j = await r.json();
+    return { scores: j.scores || [], players: j.players || (j.scores || []).length, me: j.me || null };
   },
   async submit(entry) {
-    const r = await fetch('/api/scores', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(entry) });
+    const r = await fetch('/api/scores', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...entry, uid: UID }) });
     if (!r.ok) throw new Error('ranking ' + r.status);
     return r.json();
   },
+  name() { return store('rpr-name') || ''; },
   bestLocal(level) { try { return JSON.parse(store('rpr-best-' + level) || 'null'); } catch (e) { return null; } },
   saveLocal(level, e) { const b = this.bestLocal(level); if (!b || e.score > b.score) { store('rpr-best-' + level, JSON.stringify(e)); return true; } return false; },
 };
+// Coordenadas del juego → pantalla (para ubicar campos HTML sobre el lienzo)
+function toScreen(scene, x, y) {
+  const r = scene.game.canvas.getBoundingClientRect();
+  return [r.left + x * r.width / scene.scale.width, r.top + y * r.height / scene.scale.height, r.width / scene.scale.width];
+}
+// Campo de nombre (HTML para que funcione el teclado del celular), ubicado sobre el panel
+function nameForm(scene, x, y, { label = 'Tu nombre para el ranking', onSave, onCancel } = {}) {
+  const kb = scene.input.keyboard;
+  const form = document.createElement('form');
+  form.className = 'rpr-rank';
+  form.innerHTML = (label ? `<label for="rpr-name">${label}</label>` : '') + `<div><input id="rpr-name" maxlength="14" autocomplete="nickname" enterkeyhint="send" placeholder="Tu nombre para el ranking" aria-label="Tu nombre para el ranking"><button type="submit">Guardar</button></div><p></p>`;
+  document.body.appendChild(form);
+  const place = () => { const [sx, sy] = toScreen(scene, x, y); form.style.left = sx + 'px'; form.style.top = sy + 'px'; };
+  place(); window.addEventListener('resize', place);
+  const input = form.querySelector('input'), msg = form.querySelector('p'), btn = form.querySelector('button');
+  input.value = Ranking.name();
+  const release = () => { kb.enabled = true; try { kb.enableGlobalCapture(); } catch (e) {} };
+  input.addEventListener('focus', () => { kb.enabled = false; try { kb.disableGlobalCapture(); } catch (e) {} });
+  input.addEventListener('blur', release);
+  input.addEventListener('keydown', ev => { if (ev.key === 'Escape' && onCancel) { ev.preventDefault(); onCancel(); } });
+  const api = {
+    el: form, msg: t => { msg.textContent = t; }, busy: b => { btn.disabled = b; input.disabled = b; },
+    remove: () => { window.removeEventListener('resize', place); release(); form.remove(); },
+  };
+  form.addEventListener('submit', ev => {
+    ev.preventDefault();
+    const name = input.value.trim();
+    if (!/^[\p{L}\p{N} _.-]{1,14}$/u.test(name)) { api.msg('Usa entre 1 y 14 letras o números.'); return; }
+    input.blur(); onSave(name, api);
+  });
+  scene.events.once('shutdown', api.remove);
+  return api;
+}
 // ---------- Estrellas (maquis dorados) por nivel ----------
 // ★ terminar · ★ al menos 85% de los maquis · ★ bajo el tiempo objetivo
 const STAR_T = [32, 34, 36];
@@ -394,6 +439,8 @@ class Preload extends Phaser.Scene {
     mk('run', ANIM.run, 17, -1); mk('idle', ANIM.idle, 1, -1); mk('jump', ANIM.jump, 1, 0); mk('fall', ANIM.fall, 1, 0);
     makeTextures(this);
     this.registry.set('muted', store('rpr-muted') === '1');
+    let ref = ''; try { const h = document.referrer && new URL(document.referrer).hostname; if (h && h !== location.hostname) ref = h.replace(/^www\./, ''); } catch (e) {}
+    track('session', { dev: (IS_TOUCH() ? 'movil' : 'escritorio') + ':' + (innerHeight > innerWidth ? 'vertical' : 'horizontal') + (STANDALONE() ? ':app' : ''), ref });
     const go = () => this.scene.start('Menu');
     if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('700 20px Alegreya'), document.fonts.load('500 16px Alegreya')]).then(go, go); else go();
   }
@@ -506,13 +553,18 @@ class Menu extends Phaser.Scene {
     this.input.keyboard.on('keydown-M', () => this.refreshMain());
     this.panel = [];
     if (IS_TOUCH() && !STANDALONE()) makeFsButton(this, U).setPosition(W - 18 * U - 18 * U, 18 * U + 18 * U);
-    this.showMain(data.instant ? 0 : 450);
+    if (data.view === 'ranking') this.showRanking(data.level || 0); else this.showMain(data.instant ? 0 : 450);
     // Menú contemplativo: solo aves del bosque, sin batería ni bajo
     startMusic(this, null, 'birds');
-    onResize(this, () => this.scene.restart({ instant: true }));
+    onResize(this, () => this.scene.restart({ instant: true, view: this.view === 'ranking' ? 'ranking' : null, level: this.rankLevel }));
   }
   // ---- Navegación del menú: principal / niveles / opciones / créditos ----
-  clearPanel() { if (this.group) { this.group.destroy(); this.group = null; } (this.panel || []).forEach(o => o.destroy()); this.panel = []; }
+  clearPanel() {
+    if (this.group) { this.group.destroy(); this.group = null; }
+    (this.panel || []).forEach(o => o.destroy()); this.panel = [];
+    if (this.rankForm) { this.rankForm.remove(); this.rankForm = null; }
+    if (this.scrollOff) { this.scrollOff(); this.scrollOff = null; }
+  }
   btnOpts() { return { size: UIT.btn * this.U }; }
   place(group, delay = 0) { this.showLogo(true); group.layout(this.colX, this.btnY, this.gap); group.intro(delay); }
   // en pantallas bajas el ranking y la galería ocupan el espacio del logo: se desvanece mientras tanto
@@ -580,46 +632,119 @@ class Menu extends Phaser.Scene {
     this.group.items.forEach(b => { if (b.id === 'sound' || b.id === 'fs') b.keepOpen = true; });
     this.place(this.group);
   }
-  // Ranking en línea: top 10 por nivel (con ‹ › para cambiar de nivel) y tu mejor marca local
+  // Ranking en línea: panel con podio (top 3), top 10 destacado y lista desplazable hasta el top 100
   showRanking(level) {
-    this.clearPanel(); this.view = 'ranking';
-    const U = this.U, x = this.colX, n = LEVELS.length;
-    const rows = this.portrait ? 6 : 8, gap = 26 * U;
-    const y0 = Math.min(this.btnY - 6 * U, this.scale.height - (rows * gap + 120 * U));
+    this.clearPanel(); this.view = 'ranking'; this.rankLevel = level; this.showLogo(false);
+    if (this.hint) this.hint.setVisible(false);
+    track('ranking_view', { level });
+    const U = this.U, W = this.scale.width, H = this.scale.height, n = LEVELS.length;
+    const cx = this.portrait ? W / 2 : this.colX;
+    const PW = this.portrait ? W * 0.92 : Math.min(W * 0.5, 640 * U);
+    const top0 = this.portrait ? Math.max(H * 0.2, H - Math.min(H * 0.74, 1000 * U) - 16 * U) : H * 0.04;
+    const PH = (this.portrait ? H - 16 * U : H * 0.96) - top0;
+    const x0 = cx - PW / 2, x1 = cx + PW / 2, y0 = top0, y1 = top0 + PH;
+    // Panel con borde orgánico dibujado en vector (se adapta a cualquier tamaño sin pixelarse)
+    const g = this.add.graphics();
+    const rough = (inset, seed) => {
+      const pts = [], steps = 64, rr = 22 * U;
+      const jitter = i => Math.sin(i * 12.9898 + seed) * 43758.5453 % 1 * 2.4 * U;
+      const path = [[x0 + inset + rr, y0 + inset], [x1 - inset - rr, y0 + inset], [x1 - inset, y0 + inset + rr], [x1 - inset, y1 - inset - rr],
+        [x1 - inset - rr, y1 - inset], [x0 + inset + rr, y1 - inset], [x0 + inset, y1 - inset - rr], [x0 + inset, y0 + inset + rr]];
+      path.forEach(([ax, ay], k) => {
+        const [bx, by] = path[(k + 1) % path.length];
+        for (let i = 0; i < steps / 8; i++) { const t = i / (steps / 8); const j = jitter(k * 10 + i); pts.push(new Phaser.Math.Vector2(ax + (bx - ax) * t + j, ay + (by - ay) * t - j)); }
+      });
+      return pts;
+    };
+    const outer = rough(0, 1.7);
+    g.fillStyle(0x041012, 0.9).fillPoints(outer, true);
+    g.lineStyle(2.2 * U, 0xc9a46c, 0.95).strokePoints(outer, true, true);
+    g.lineStyle(1 * U, 0xc9a46c, 0.28).strokePoints(rough(7 * U, 4.2), true, true);
+    // brillo suave arriba
+    const shine = this.add.image(cx, y0 + 40 * U, 'glow').setTint(0x6fb3a8).setAlpha(0.12).setScale(PW / 160, 0.5 * U).setBlendMode('ADD');
+    this.panel.push(g, shine);
+    g.setAlpha(0); this.tweens.add({ targets: g, alpha: 1, duration: 280 });
+    // Cabecera ‹ nivel ›
     this.group = new ButtonGroup(this, [
       { id: 'prev', label: '‹' }, { id: 'title', label: LEVELS[level].name }, { id: 'next', label: '›' }, { id: 'back', label: 'Volver' },
     ], id => {
       if (id === 'prev') this.showRanking((level + n - 1) % n);
       else if (id === 'next' || id === 'title') this.showRanking((level + 1) % n);
-      else this.showMain();
+      else { if (this.hint) this.hint.setVisible(true); this.showMain(); }
     }, this.btnOpts());
     const [bp, bt, bn, bb] = this.group.items;
-    bt.setPos(x, y0); bp.setPos(x - bt.pill.width * bt.k / 2 - 26 * U, y0); bn.setPos(x + bt.pill.width * bt.k / 2 + 26 * U, y0);
+    const hy = y0 + 34 * U;
+    bt.setPos(cx, hy); bp.setPos(cx - bt.pill.width * bt.k / 2 - 24 * U, hy); bn.setPos(cx + bt.pill.width * bt.k / 2 + 24 * U, hy);
+    bb.setPos(cx, y1 - 30 * U);
     this.group.items.forEach(b => b.keepOpen = b.id !== 'back');
-    const top = y0 + 42 * U;
-    bb.setPos(x, top + rows * gap + 22 * U);
-    this.showLogo(y0 - 24 * U > this.logoBottom);
     this.group.select(3, true);
-    const add = (t, yy, color = GOLD, size = 15) => { const o = this.add.text(x, yy, t, { fontFamily: FONT, fontSize: Math.round(size * U), fontStyle: '700', color }).setOrigin(0.5).setShadow(0, 2, '#000', 4); this.panel.push(o); return o; };
-    const loading = add('Cargando…', top + gap * 2, CREAM);
-    const best = Ranking.bestLocal(level);
-    if (best) add(`Tu mejor marca: ${best.score.toLocaleString('es-CL')} pts · ${fmtTime(best.time)}`, top + rows * gap - 4 * U, '#9fc7b8', 12);
+    const txt = (t, x, y, size, color, o = {}) => this.add.text(x, y, t, { fontFamily: FONT, fontSize: Math.round(size * U), fontStyle: o.w || '700', color }).setOrigin(o.ox ?? 0.5, 0.5).setShadow(0, 2, '#000', 4);
+    const sub = txt('Cargando…', cx, y0 + 66 * U, 12, '#9fc7b8'); this.panel.push(sub);
+    // Zona de la lista (con máscara para desplazar)
+    const lt = y0 + 84 * U, lb = y1 - 98 * U, lh = lb - lt;
+    const list = this.add.container(0, lt); this.panel.push(list);
+    const mshape = this.make.graphics({ add: false }).fillRect(x0 + 6 * U, lt, PW - 12 * U, lh);
+    list.setMask(mshape.createGeometryMask());
+    this.panel.push({ destroy: () => mshape.destroy() });
+    const meBar = txt('', cx, y1 - 70 * U, 13, CREAM); this.panel.push(meBar);
     const token = this.rankToken = {};
-    Ranking.top(level).then(list => {
+    const best = Ranking.bestLocal(level);
+    Ranking.top(level).then(({ scores, players, me }) => {
       if (this.rankToken !== token || this.view !== 'ranking') return;
-      loading.destroy();
-      if (!list.length) { add('Aún no hay puntajes. ¡Sé el primero!', top + gap * 2, CREAM); return; }
-      list.slice(0, rows - 1).forEach((e, i) => {
-        add(`${i + 1}.  ${e.name}   ${e.score.toLocaleString('es-CL')}   ${fmtTime(e.time)}`, top + i * gap, i === 0 ? '#ffd27a' : GOLD);
+      sub.setText(players ? `${players.toLocaleString('es-CL')} jugador${players === 1 ? '' : 'es'} en este nivel${players > 100 ? ' · top 100' : ''}` : 'Aún no hay puntajes. ¡Sé el primero!');
+      const pad = 18 * U, rx0 = x0 + pad, rx1 = x1 - pad;
+      let y = 0;
+      const medal = [0xffd27a, 0xdfe6ea, 0xd9965f];
+      scores.forEach((r, i) => {
+        const tier = i < 3 ? 0 : i < 10 ? 1 : 2;
+        const rh = [46, 34, 28][tier] * U, fs = [18, 15, 13][tier], col = tier === 0 ? ['#ffd27a', '#eef3f5', '#e3a774'][i] : tier === 1 ? GOLD : CREAM;
+        if ((i === 3 || i === 10) && y > 0) {   // separadores entre tramos
+          const sep = this.add.rectangle(cx, y + 6 * U, PW - 2 * pad, 1 * U, 0xc9a46c, 0.3);
+          const lab = txt(i === 3 ? 'TOP 10' : 'TOP 100', cx, y + 6 * U, 9, '#8fb0a6', { w: '800' }).setBackgroundColor('#041012').setPadding(6 * U, 0);
+          list.add([sep, lab]); y += 14 * U;
+        }
+        const yc = y + rh / 2, objs = [];
+        if (r.me) objs.push(this.add.rectangle(cx, yc, PW - 2 * pad + 8 * U, rh - 4 * U, 0xc9a46c, 0.16).setStrokeStyle(1 * U, 0xc9a46c, 0.6));
+        if (tier === 0) {
+          const gl = this.add.image(rx0 + 16 * U, yc, 'glow').setTint(medal[i]).setBlendMode('ADD').setScale(0.2 * U).setAlpha(i === 0 ? 0.7 : 0.45);
+          objs.push(gl);
+          if (i === 0) this.tweens.add({ targets: gl, scale: 0.26 * U, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+          objs.push(this.add.image(rx0 + 16 * U, yc, 'maqui_gold').setScale(0.13 * U).setTint(medal[i]));
+        } else objs.push(txt(String(i + 1), rx0 + 26 * U, yc, fs - 1, '#8fb0a6', { ox: 1 }));
+        const nameX = rx0 + 40 * U;
+        objs.push(txt(r.name + (r.me ? '  (tú)' : ''), nameX, yc, fs, col, { ox: 0, w: tier === 0 ? '800' : '700' }));
+        objs.push(txt(fmtTime(r.time), rx1, yc, fs - 2, '#9fc7b8', { ox: 1 }));
+        objs.push(txt(r.score.toLocaleString('es-CL'), rx1 - 62 * U - (fs - 13) * 2 * U, yc, fs, col, { ox: 1, w: '800' }));
+        objs.forEach(o => { o.setAlpha(0); this.tweens.add({ targets: o, alpha: o.type === 'Rectangle' ? 1 : (o.blendMode === 1 ? (i === 0 ? 0.7 : 0.45) : 1), duration: 260, delay: Math.min(i, 12) * 45 }); });
+        list.add(objs); y += rh;
       });
+      // Tu puesto (aunque estés fuera del top 100) o tu marca local
+      if (me) meBar.setText(`Tú: puesto ${me.rank} de ${players} · ${me.score.toLocaleString('es-CL')} pts · ${fmtTime(me.time)}`).setColor('#ffd27a');
+      else if (best) meBar.setText(`Tu mejor marca: ${best.score.toLocaleString('es-CL')} pts · ${fmtTime(best.time)} (aún sin publicar)`);
+      else meBar.setText('Termina el nivel para entrar al ranking');
+      // Desplazamiento: arrastre (táctil/ratón) y rueda
+      const maxS = Math.max(0, y - lh);
+      if (maxS > 0) {
+        const more = txt('Desliza para ver más  ⌄', cx, lb - 8 * U, 10, '#8fb0a6'); this.panel.push(more);
+        const setS = v => { list.y = lt - Phaser.Math.Clamp(v, 0, maxS); more.setAlpha(list.y <= lt - maxS + 2 ? 0 : 0.9); };
+        let drag = null;
+        const inside = p => p.x > x0 && p.x < x1 && p.y > lt && p.y < lb;
+        const down = p => { if (inside(p)) drag = { y: p.y, s: lt - list.y }; };
+        const move = p => { if (drag && p.isDown) setS(drag.s - (p.y - drag.y)); };
+        const up = () => { drag = null; };
+        const wheel = (p, o, dx, dy) => { if (inside(p)) setS(lt - list.y + dy * 0.6); };
+        this.input.on('pointerdown', down); this.input.on('pointermove', move); this.input.on('pointerup', up); this.input.on('wheel', wheel);
+        this.scrollOff = () => { this.input.off('pointerdown', down); this.input.off('pointermove', move); this.input.off('pointerup', up); this.input.off('wheel', wheel); };
+      }
     }).catch(() => {
       if (this.rankToken !== token || this.view !== 'ranking') return;
-      loading.setText('Ranking en línea no disponible por ahora').setColor(CREAM);
+      sub.setText('Ranking en línea no disponible por ahora');
+      if (best) meBar.setText(`Tu mejor marca: ${best.score.toLocaleString('es-CL')} pts · ${fmtTime(best.time)}`);
     });
   }
   // Galería: fondos e ilustración descargables; se desbloquean juntando estrellas (maquis dorados)
   showGallery() {
-    this.clearPanel(); this.view = 'gallery';
+    this.clearPanel(); this.view = 'gallery'; track('gallery');
     const U = this.U, x = this.colX, H = this.scale.height, have = Stars.total();
     const tw = Math.min(132 * U, (this.portrait ? this.scale.width * 0.8 : this.scale.width * 0.36) / 2 - 10 * U), th = tw * 9 / 16;
     const cellH = th + 34 * U, gx = tw + 18 * U;
@@ -643,7 +768,7 @@ class Menu extends Phaser.Scene {
         im.setInteractive({ useHandCursor: true });
         im.on('pointerover', () => { frame.setStrokeStyle(3 * U, 0xffd27a); this.tweens.add({ targets: im, displayWidth: tw * 1.04, displayHeight: th * 1.04, duration: 140 }); });
         im.on('pointerout', () => { frame.setStrokeStyle(2 * U, 0xc9a46c); this.tweens.add({ targets: im, displayWidth: tw, displayHeight: th, duration: 140 }); });
-        im.on('pointerup', () => { playSfx(this, 'click', { volume: 0.5 }); downloadArt(g); showToast(this, 'Descargando ' + g.name + '…'); });
+        im.on('pointerup', () => { playSfx(this, 'click', { volume: 0.5 }); downloadArt(g); track('download', { id: g.id }); showToast(this, 'Descargando ' + g.name + '…'); });
       }
       parts.forEach(o => { const a = o.alpha; o.setAlpha(0); this.tweens.add({ targets: o, alpha: a, duration: 320, delay: 80 + i * 70 }); });
       this.panel.push(...parts);
@@ -684,6 +809,7 @@ class Game extends Phaser.Scene {
     // la escena se reutiliza entre niveles: limpiar referencias del nivel anterior
     this.front = []; this.rayGroups = this.clouds = this.leaves = this.fireflies = this.sun = this.touchUI = null; this.rootDefs = [];
     this.state = 'play'; this.maquis = 0;
+    track('start', { level: this.levelIndex });
     this.registry.set('wantMusic', L.music); this.registry.set('wantAmb', L.amb);
     this.physics.world.setBounds(0, -600, L.width, DEEP + 600);
     this.physics.world.gravity.y = PHYS.gravity;
@@ -1021,6 +1147,7 @@ class Game extends Phaser.Scene {
   die() {
     if (this.state !== 'play') return;
     this.state = 'dead';
+    track('death', { level: this.levelIndex, x: Math.round(this.player.x) });
     playSfx(this, SFX.death, { volume: 0.8 });
     const p = this.player;
     p.setVelocity(-120 * (p.flipX ? -1 : 1), -600); p.body.checkCollision.none = true;
@@ -1046,6 +1173,7 @@ class Game extends Phaser.Scene {
     this.result.stars = starsFor(this.result);
     Stars.save(this.levelIndex, this.result.stars);
     const after = Stars.total();
+    track('win', { level: this.levelIndex, t: secs, m: this.maquis, stars: this.result.stars });
     this.result.unlocked = GALLERY.filter(g => g.need > before && g.need <= after).map(g => g.name);
     this.time.delayedCall(900, () => this.openOverlay('win'));
   }
@@ -1139,7 +1267,7 @@ class Game extends Phaser.Scene {
 class Overlay extends Phaser.Scene {
   constructor() { super('Overlay'); }
   create(data) {
-    this.data_ = data; this.btnX = null; this.card = null;
+    this.data_ = data; this.btnX = null; this.card = null; this.rankUI = []; this.rankForm = null;
     const { mode } = data;
     const { width: W, height: H } = this.scale;
     const instant = !!data.instant, D = instant ? 0 : 1;
@@ -1201,7 +1329,7 @@ class Overlay extends Phaser.Scene {
       const res = data.result || { level: data.level, maquis: data.maquis, total: data.total, time: 0, score: 0, stars: 1 };
       buttons = [...(next ? [{ id: 'next', label: 'Siguiente nivel' }] : []), { id: 'share', label: 'Compartir puntaje' }, { id: 'restart', label: 'Repetir nivel' }, { id: 'exit', label: 'Menú principal' }];
       const nb = buttons.length, gapB = UIT.btnGap * U;
-      const infoH = 222 * U, btnsH = (nb - 1) * gapB + 22 * U;
+      const infoH = 306 * U, btnsH = (nb - 1) * gapB + 22 * U;
       const twoCol = !portrait && infoH + 30 * U + btnsH > H * 0.84;
       this.btnGap = gapB;
       let ix, yTop;
@@ -1239,7 +1367,8 @@ class Overlay extends Phaser.Scene {
       this.tweens.add({ targets: counter, v: res.score, duration: 1100, delay: 400 * D, ease: 'Cubic.out', onUpdate: () => scoreTxt.setText(Math.round(counter.v).toLocaleString('es-CL') + ' pts') });
       const subMsg = (res.unlocked && res.unlocked.length) ? `Desbloqueaste en Galería: ${res.unlocked.join(', ')}` : res.record ? '¡Nuevo récord personal!' : '';
       const sub = subMsg ? this.add.text(ix, yTop + 212 * U, subMsg, { fontFamily: FONT, fontSize: Math.round(12 * U), fontStyle: '700', color: res.unlocked && res.unlocked.length ? '#ffd27a' : '#cfe0d6', align: 'center', wordWrap: { width: (twoCol ? W * 0.36 : W * 0.8) } }).setOrigin(0.5, 0.5) : null;
-      this.time.delayedCall(1600 * D + 50, () => this.offerRanking(res));
+      this.rankSlot = { x: ix, y: yTop + 262 * U, w: twoCol ? W * 0.4 : Math.min(W * 0.86, 520 * U) };
+      this.time.delayedCall(1500 * D + 50, () => this.offerRanking(res));
       // la imagen para compartir se prepara antes, así el botón comparte dentro del mismo toque
       cardFile(this, res).then(f => { this.card = f; });
       items = [title, ...stars, icon, done, scoreTxt, sub].filter(Boolean);
@@ -1296,55 +1425,80 @@ class Overlay extends Phaser.Scene {
     this.group.items.forEach(b => { if (b.id === 'sound' || b.id === 'share') b.keepOpen = true; });
     this.group.opts.immediate = id => {
       if (id !== 'share') return;
-      if (!shareCard(this.card, this.winRes)) showToast(this, 'Preparando la imagen… intenta de nuevo');
+      if (shareCard(this.card, this.winRes)) track('share', { level: this.winRes.level }); else showToast(this, 'Preparando la imagen… intenta de nuevo');
     };
     this.group.layout(this.btnX || cx, this.btnY, this.btnGap);
     if (!instant) this.group.intro(300);
     onResize(this, () => { const d = { ...this.data_, instant: true }; this.scene.restart(d); });
   }
-  // Si el puntaje entra al top 10 del nivel, aparece un campo para dejar tu nombre en el ranking en línea
-  async offerRanking(res) {
+  // Ranking en la victoria: todos los jugadores entran. Con nombre guardado se envía solo;
+  // si no, aparece el campo dentro del panel. El resultado queda visible con su puesto y un enlace al ranking.
+  offerRanking(res) {
     if (!res || !res.score || this.closing) return;
-    let list;
-    try { list = await Ranking.top(res.level); } catch (e) { return; }      // ranking aún no configurado / sin conexión
-    if (this.closing || !this.scene.isActive()) return;
-    const qualifies = list.length < 10 || res.score > list[list.length - 1].score;
-    if (!qualifies) return;
-    const kb = this.input.keyboard;
-    const form = document.createElement('form');
-    form.className = 'rpr-rank';
-    form.innerHTML = '<label for="rpr-name">Entraste al ranking. Escribe tu nombre:</label>' +
-      '<div><input id="rpr-name" maxlength="14" autocomplete="nickname" enterkeyhint="send" placeholder="Tu nombre"><button type="submit">Guardar</button></div><p></p>';
-    document.body.appendChild(form);
-    this.rankForm = form;
-    const input = form.querySelector('input'), msg = form.querySelector('p'), btn = form.querySelector('button');
-    input.value = store('rpr-name') || '';
-    input.addEventListener('focus', () => { kb.enabled = false; kb.disableGlobalCapture(); });
-    input.addEventListener('blur', () => { kb.enabled = true; kb.enableGlobalCapture(); });
-    form.addEventListener('submit', async ev => {
-      ev.preventDefault();
-      const name = input.value.trim();
-      if (!/^[\p{L}\p{N} _.-]{1,14}$/u.test(name)) { msg.textContent = 'Usa entre 1 y 14 letras o números.'; return; }
-      btn.disabled = true; msg.textContent = 'Guardando…';
-      try {
-        const r = await Ranking.submit({ level: res.level, name, maquis: res.maquis, time: res.time });
+    const { x, y } = this.rankSlot;
+    const send = (name, form) => {
+      if (form) { form.busy(true); form.msg('Guardando…'); } else this.rankStatus('Guardando en el ranking…');
+      Ranking.submit({ level: res.level, name, maquis: res.maquis, time: res.time }).then(r => {
         store('rpr-name', name);
-        msg.textContent = r.rank ? `¡Quedaste en el puesto ${r.rank}!` : '¡Guardado!';
-        input.disabled = true; input.blur();
-        setTimeout(() => form.classList.add('done'), 1800);
-      } catch (e) { msg.textContent = 'No se pudo guardar. Intenta de nuevo.'; btn.disabled = false; }
-    });
-    this.events.once('shutdown', () => { kb.enabled = true; kb.enableGlobalCapture(); form.remove(); });
+        if (form) form.remove();
+        if (this.closing || !this.scene.isActive()) return;
+        track('rank', { level: res.level });
+        this.rankResult(r, name);
+      }).catch(() => {
+        if (form) { form.busy(false); form.msg('No se pudo guardar. Intenta de nuevo.'); return; }
+        this.rankStatus('No se pudo guardar · tocar para reintentar', () => send(name));
+      });
+    };
+    const name = Ranking.name();
+    if (name) send(name);
+    else this.rankForm = nameForm(this, x, y, { label: '', onSave: send });
+  }
+  clearRankUI() { (this.rankUI || []).forEach(o => o.destroy()); this.rankUI = []; }
+  rankStatus(text, onTap) {
+    this.clearRankUI();
+    const U = uiK(this), { x, y } = this.rankSlot;
+    const t = this.add.text(x, y, text, { fontFamily: FONT, fontSize: Math.round(13 * U), fontStyle: '700', color: '#cfe0d6' }).setOrigin(0.5);
+    if (onTap) t.setInteractive({ useHandCursor: true }).on('pointerup', onTap);
+    this.rankUI = [t];
+  }
+  // "Puesto 3 de 128" con medalla del color del tramo + enlace "Ver ranking"
+  rankResult(r, name) {
+    this.clearRankUI();
+    const U = uiK(this), { x, y } = this.rankSlot, rank = r.rank, n = r.players || rank;
+    const tier = rank === 1 ? 0xffd27a : rank === 2 ? 0xdfe6ea : rank === 3 ? 0xd9965f : null;
+    const head = rank <= 3 ? '¡Estás en el podio!' : rank <= 10 ? '¡Entraste al top 10!' : rank <= 100 ? 'Estás en el top 100' : 'Quedaste en el ranking';
+    const line = `${name} · puesto ${rank} de ${n} jugador${n === 1 ? '' : 'es'}` + (r.improved === false ? ' (tu mejor marca)' : '');
+    const bg = this.add.nineslice(x, y + 2 * U, 'pill', null, 200, 63, 48, 48, 0, 0).setTint(0x0d2a2b).setAlpha(0);
+    const t1 = this.add.text(x, y - 9 * U, head, { fontFamily: FONT, fontSize: Math.round(14 * U), fontStyle: '800', color: tier ? '#ffd27a' : GOLD }).setOrigin(0.5).setShadow(0, 2, '#000', 4);
+    const t2 = this.add.text(x, y + 11 * U, line, { fontFamily: FONT, fontSize: Math.round(12 * U), fontStyle: '700', color: CREAM }).setOrigin(0.5);
+    const link = this.add.text(x, y + 32 * U, 'Ver ranking  ›', { fontFamily: FONT, fontSize: Math.round(13 * U), fontStyle: '800', color: '#9fe3c4' }).setOrigin(0.5)
+      .setInteractive({ useHandCursor: true });
+    link.on('pointerover', () => link.setColor('#ffffff')).on('pointerout', () => link.setColor('#9fe3c4'))
+      .on('pointerup', () => { playSfx(this, 'click', { volume: 0.5 }); this.close('ranking'); });
+    const k = 0.62 * U; bg.setScale(k); bg.setSize((Math.max(t1.width, t2.width) + 48 * U) / k, 63);
+    const parts = [bg, t1, t2, link];
+    if (tier) {
+      const m = this.add.image(x - Math.max(t1.width, t2.width) / 2 - 22 * U, y, 'maqui_gold').setScale(0.12 * U).setTint(tier);
+      const gl = this.add.image(m.x, m.y, 'glow').setTint(tier).setBlendMode('ADD').setScale(0.22 * U).setAlpha(0.6);
+      parts.push(gl, m);
+    }
+    parts.forEach((o, i) => { const a = o === bg ? 0.85 : o.alpha; o.setAlpha(0); this.tweens.add({ targets: o, alpha: a, duration: 320, delay: i * 50 }); });
+    this.tweens.add({ targets: t1, scale: { from: 0.8, to: 1 }, duration: 420, ease: 'Back.out' });
+    if (rank <= 10) playSfx(this, 'bell', { volume: 0.35, rate: 1.2 });
+    this.rankUI = parts;
   }
   close(id) {
     if (this.closing) return; this.closing = true;
     if (this.rankForm) this.rankForm.remove();
+    if (id === 'exit' && this.data_.mode === 'pause') { const g = this.scene.get('Game'); track('quit', { level: this.data_.level, x: Math.round(g.player ? g.player.x : 0) }); }
     const lvl = this.data_.level;
+    this.clearRankUI && this.clearRankUI();
     const fin = this.sound.get('final'); if (fin && id !== 'resume') this.tweens.add({ targets: fin, volume: 0, duration: 400, onComplete: () => this.sound.removeByKey('final') });
     const finish = () => {
       if (id === 'resume') { this.scene.resume('Game'); this.scene.stop(); return; }
       this.scene.stop('Game');
       if (id === 'exit') this.scene.start('Menu');
+      else if (id === 'ranking') this.scene.start('Menu', { view: 'ranking', level: lvl });
       else this.scene.start('Game', { level: id === 'next' ? lvl + 1 : lvl });
     };
     this.group.done = true; this.group.outro();

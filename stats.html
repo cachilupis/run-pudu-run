@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Run Pudu Run · Métricas</title>
+<link rel="icon" href="favicon-32.png">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#06110f;--panel:#0b1d1c;--line:#1f3a37;--gold:#c9a46c;--cream:#e6d3b1;--mute:#8fb0a6;--teal:#6fc7a8;--warn:#e3a774}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(circle at 20% 0,#123030 0,var(--bg) 55%);color:var(--cream);font:500 15px/1.45 Alegreya,Georgia,serif;min-height:100vh}
+  main{max-width:1100px;margin:0 auto;padding:28px 18px 60px}
+  header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+  header img{height:64px}
+  h1{font-size:26px;margin:0;color:var(--gold);font-weight:800}
+  .sub{color:var(--mute);font-size:14px}
+  h2{font-size:18px;color:var(--gold);margin:28px 0 10px;font-weight:800}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .k{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+  .k b{display:block;font-size:28px;color:#fff;font-weight:800;line-height:1.1}
+  .k span{color:var(--mute);font-size:13px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:7px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--mute);font-weight:700}
+  .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+  .bar{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:14px}
+  .bar i{display:block;height:12px;border-radius:6px;background:var(--gold);min-width:2px}
+  .bar em{font-style:normal;color:var(--mute);width:130px;overflow:hidden;text-overflow:ellipsis}
+  .bar b{color:#fff;font-weight:700;margin-left:auto;padding-left:6px}
+  svg text{font-family:Alegreya,Georgia,serif;fill:var(--mute);font-size:11px}
+  .msg{padding:40px;text-align:center;color:var(--mute)}
+  form{display:flex;gap:8px;justify-content:center;margin-top:12px}
+  input,button{font:700 15px Alegreya,Georgia,serif;border-radius:999px;padding:8px 14px;border:1px solid var(--line);background:#0b1d1f;color:#fff}
+  button{background:var(--gold);color:#0b1d1f;border:0;cursor:pointer}
+  .note{color:var(--mute);font-size:13px;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="assets/logo.png" alt="Run Pudu Run">
+    <div><h1>Métricas del juego</h1><div class="sub" id="upd">Datos anónimos · últimos 30 días y totales</div></div>
+  </header>
+  <div id="app"><div class="msg">Cargando…</div></div>
+</main>
+<script>
+const LV = ['Nivel 1 · Bosque', 'Nivel 2 · Cordillera', 'Nivel 3 · Bosque nocturno'];
+const WIDTH = [7400, 7800, 8200];
+const N = v => (v || 0).toLocaleString('es-CL');
+const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
+const fmt = s => s == null ? '—' : Math.floor(s / 60) + ':' + String((s % 60).toFixed(1)).padStart(4, '0');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const key = new URLSearchParams(location.search).get('key') || localStorage.getItem('rpr-stats-key') || '';
+const app = document.getElementById('app');
+
+function bars(obj, label = k => k, max = 8) {
+  const rows = Object.entries(obj || {}).sort((a, b) => b[1] - a[1]).slice(0, max);
+  if (!rows.length) return '<div class="note">Sin datos todavía</div>';
+  const top = rows[0][1];
+  return rows.map(([k, v]) => `<div class="bar"><em title="${esc(label(k))}">${esc(label(k))}</em><i style="width:${Math.max(2, v / top * 100) * 0.55}%"></i><b>${N(v)}</b></div>`).join('');
+}
+function daily(d) {
+  const W = 1000, H = 180, P = 28, max = Math.max(1, ...d.map(x => Math.max(x.players, x.wins)));
+  const x = i => P + i * (W - 2 * P) / (d.length - 1), y = v => H - 22 - v / max * (H - 40);
+  const line = (k, c) => `<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${d.map((p, i) => x(i) + ',' + y(p[k])).join(' ')}"/>` +
+    d.map((p, i) => `<circle cx="${x(i)}" cy="${y(p[k])}" r="3" fill="${c}"><title>${p.day}: ${p[k]}</title></circle>`).join('');
+  const lab = d.map((p, i) => i % 5 === 0 || i === d.length - 1 ? `<text x="${x(i)}" y="${H - 4}" text-anchor="middle">${p.day.slice(5)}</text>` : '').join('');
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Jugadores y victorias por día">
+    <line x1="${P}" x2="${W - P}" y1="${H - 22}" y2="${H - 22}" stroke="#1f3a37"/>
+    <text x="${P}" y="12">máx. ${N(max)}</text>${line('players', '#c9a46c')}${line('wins', '#6fc7a8')}${lab}</svg>
+    <div class="note"><span style="color:#c9a46c">●</span> jugadores únicos por día &nbsp; <span style="color:#6fc7a8">●</span> niveles completados por día</div>`;
+}
+function heat(l) {
+  const w = WIDTH[l.level], buckets = Math.ceil(w / 250), max = Math.max(1, ...Object.values(l.deathMap), ...Object.values(l.quitMap));
+  const W = 1000, H = 90, bw = W / buckets;
+  let s = '';
+  for (let i = 0; i < buckets; i++) {
+    const d = l.deathMap[i * 250] || 0, q = l.quitMap[i * 250] || 0;
+    if (d) s += `<rect x="${i * bw + 1}" y="${60 - d / max * 56}" width="${bw - 2}" height="${d / max * 56}" fill="#e3a774"><title>${i * 250}–${i * 250 + 250}: ${d} muertes</title></rect>`;
+    if (q) s += `<rect x="${i * bw + 1}" y="62" width="${bw - 2}" height="${q / max * 24}" fill="#8fb0a6"><title>${q} abandonos</title></rect>`;
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Dónde mueren y abandonan">${s}
+    <line x1="0" x2="${W}" y1="61" y2="61" stroke="#1f3a37"/><text x="2" y="${H - 1}">inicio</text><text x="${W - 2}" y="${H - 1}" text-anchor="end">meta</text></svg>`;
+}
+function render(j) {
+  const t = j.totals || {}, sum = p => Object.keys(t).filter(k => k.startsWith(p)).reduce((s, k) => s + t[k], 0);
+  const starts = sum('start'), wins = sum('win');
+  const devName = k => k.replace('movil', 'Celular').replace('escritorio', 'Computador').replace(':vertical', ' vertical').replace(':horizontal', ' horizontal').replace(':app', ' (app)');
+  const reg = new Intl.DisplayNames(['es'], { type: 'region' });
+  app.innerHTML = `
+  <div class="kpis">
+    <div class="k"><b>${N(j.players)}</b><span>jugadores únicos</span></div>
+    <div class="k"><b>${N(t.session)}</b><span>visitas al juego</span></div>
+    <div class="k"><b>${N(starts)}</b><span>partidas iniciadas</span></div>
+    <div class="k"><b>${N(wins)}</b><span>niveles completados</span></div>
+    <div class="k"><b>${pct(wins, starts)}</b><span>partidas que terminan</span></div>
+    <div class="k"><b>${N(t.share)}</b><span>puntajes compartidos</span></div>
+    <div class="k"><b>${N(t.download)}</b><span>descargas de arte</span></div>
+    <div class="k"><b>${N(t.rank)}</b><span>registros en ranking</span></div>
+  </div>
+  <h2>Actividad diaria</h2><div class="card">${daily(j.daily)}</div>
+  <h2>Embudo por nivel</h2>
+  <div class="card"><table>
+    <tr><th>Nivel</th><th>Jugadores</th><th>Lo terminaron</th><th>% termina</th><th>Partidas</th><th>Muertes</th><th>Abandonos</th><th>Tiempo prom.</th><th>★ 1 / 2 / 3</th><th>En ranking</th></tr>
+    ${j.levels.map(l => `<tr><td>${LV[l.level]}</td><td>${N(l.players)}</td><td>${N(l.finishers)}</td><td>${pct(l.finishers, l.players)}</td><td>${N(l.starts)}</td>
+      <td>${N(l.deaths)}</td><td>${N(l.quits)}</td><td>${fmt(l.avgWinTime)}</td><td>${N(l.stars[1])} / ${N(l.stars[2])} / ${N(l.stars[3])}</td><td>${N(l.ranked)}</td></tr>`).join('')}
+  </table><div class="note">"Jugadores" cuenta personas distintas (aprox.). "Partidas" cuenta cada intento.</div></div>
+  <h2>Dónde mueren y abandonan</h2>
+  <div class="grid2">${j.levels.map(l => `<div class="card"><b style="color:#c9a46c">${LV[l.level]}</b>${heat(l)}
+    <div class="note"><span style="color:#e3a774">■</span> muertes &nbsp; <span style="color:#8fb0a6">■</span> abandonos desde la pausa</div></div>`).join('')}</div>
+  <h2>Audiencia</h2>
+  <div class="grid2">
+    <div class="card"><b style="color:#c9a46c">Dispositivos</b>${bars(j.devices, devName)}</div>
+    <div class="card"><b style="color:#c9a46c">Países</b>${bars(j.countries, c => { try { return reg.of(c.toUpperCase()); } catch (e) { return c; } })}</div>
+    <div class="card"><b style="color:#c9a46c">De dónde llegan</b>${bars(j.referrers, r => r === 'directo' ? 'Directo / link compartido' : r)}</div>
+    <div class="card"><b style="color:#c9a46c">Arte descargado</b>${bars(j.downloads, d => d.replace('fondo_', 'Fondo ').replace('portada', 'Portada'))}</div>
+  </div>
+  <p class="note">Métricas anónimas: cada navegador tiene un identificador aleatorio y solo se guardan conteos. ${j.protected ? '' : 'Este panel aún no tiene clave (variable STATS_KEY en Vercel).'}</p>`;
+  document.getElementById('upd').textContent = 'Datos anónimos · actualizado ' + new Date().toLocaleString('es-CL');
+}
+function ask(msg) {
+  app.innerHTML = `<div class="msg">${msg}<form id="f"><input id="kk" type="password" placeholder="Clave del panel"><button>Entrar</button></form></div>`;
+  document.getElementById('f').onsubmit = e => { e.preventDefault(); localStorage.setItem('rpr-stats-key', document.getElementById('kk').value); location.search = ''; };
+}
+fetch('/api/stats?key=' + encodeURIComponent(key), { cache: 'no-store' }).then(async r => {
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) return ask('Ingresa la clave del panel de métricas.');
+  if (!r.ok) { app.innerHTML = `<div class="msg">${esc(j.error || 'No se pudieron cargar las métricas')}</div>`; return; }
+  render(j);
+}).catch(() => { app.innerHTML = '<div class="msg">Sin conexión con el servidor de métricas.</div>'; });
+</script>
+</body>
+</html>

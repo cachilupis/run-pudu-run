@@ -27,19 +27,21 @@
   #game{width:100%;height:100%}
   canvas{display:block}
   /* Formulario del ranking (HTML sobre el canvas) con la misma estética de la UI */
-  .rpr-rank{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:10;
-    width:min(92vw,420px);box-sizing:border-box;padding:14px 16px;border-radius:14px;background:rgba(8,22,26,.94);
-    border:1.5px solid #c9a46c;box-shadow:0 10px 30px rgba(0,0,0,.5);font-family:Alegreya,Georgia,serif;color:#e6d3b1;
-    animation:rprIn .35s ease-out both;transition:opacity .4s,transform .4s}
-  .rpr-rank.done{opacity:0;transform:translate(-50%,12px);pointer-events:none}
-  .rpr-rank label{display:block;font-size:15px;font-weight:700;margin-bottom:8px;text-align:center}
+  .rpr-rank{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10;
+    width:min(86vw,360px);box-sizing:border-box;padding:10px 12px 8px;border-radius:18px;background:rgba(6,20,22,.92);
+    border:1.5px solid #c9a46c;box-shadow:0 8px 24px rgba(0,0,0,.45),inset 0 0 0 4px rgba(201,164,108,.08);font-family:Alegreya,Georgia,serif;color:#e6d3b1;
+    animation:rprIn .35s ease-out both}
+  .rpr-rank label{display:block;font-size:14px;font-weight:700;margin-bottom:6px;text-align:center;color:#c9a46c;letter-spacing:.02em}
   .rpr-rank div{display:flex;gap:8px}
-  .rpr-rank input{flex:1;min-width:0;font:700 16px Alegreya,Georgia,serif;color:#fff;background:#0b1d1f;border:1px solid #4d6f66;border-radius:999px;padding:10px 14px;outline:none}
+  .rpr-rank input{flex:1;min-width:0;font:700 16px Alegreya,Georgia,serif;color:#fff;background:#0b1d1f;border:1px solid #4d6f66;border-radius:999px;padding:8px 14px;outline:none}
   .rpr-rank input:focus{border-color:#c9a46c;box-shadow:0 0 0 3px rgba(201,164,108,.25)}
-  .rpr-rank button{font:700 16px Alegreya,Georgia,serif;color:#0b1d1f;background:#c9a46c;border:0;border-radius:999px;padding:10px 18px;min-height:44px;cursor:pointer}
+  .rpr-rank button{font:700 16px Alegreya,Georgia,serif;color:#0b1d1f;background:#c9a46c;border:0;border-radius:999px;padding:8px 18px;min-height:42px;cursor:pointer;transition:transform .12s,background .2s}
+  .rpr-rank button:hover{background:#e0bd84}
+  .rpr-rank button:active{transform:scale(.95)}
   .rpr-rank button:disabled{opacity:.6}
-  .rpr-rank p{margin:8px 0 0;min-height:1em;font-size:14px;text-align:center;color:#cfe0d6}
-  @keyframes rprIn{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+  .rpr-rank p{margin:4px 0 0;min-height:0;font-size:13px;text-align:center;color:#cfe0d6}
+  .rpr-rank p:empty{display:none}
+  @keyframes rprIn{from{opacity:0;transform:translate(-50%,-40%)}to{opacity:1;transform:translate(-50%,-50%)}}
 </style>
 </head>
 <body>
