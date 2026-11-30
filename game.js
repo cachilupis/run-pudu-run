@@ -169,6 +169,26 @@ function makeFsButton(scene, U) {
   });
   return c;
 }
+// ---------- Puntaje ----------
+// Terminar el nivel: 1000 · cada maqui: 50 · tiempo: 20 puntos por cada segundo bajo el "tiempo par" del nivel.
+// La misma fórmula se recalcula en el servidor (api/scores.js), así el ranking no depende del número que envía el navegador.
+const PAR = [90, 95, 100];
+function calcScore(level, maquis, seconds) { return 1000 + maquis * 50 + Math.max(0, Math.round((PAR[level] - seconds) * 20)); }
+function fmtTime(sec) { const m = Math.floor(sec / 60), s = sec - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); }
+const Ranking = {
+  async top(level) {
+    const r = await fetch('/api/scores?level=' + level, { cache: 'no-store' });
+    if (!r.ok) throw new Error('ranking ' + r.status);
+    return (await r.json()).scores || [];
+  },
+  async submit(entry) {
+    const r = await fetch('/api/scores', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(entry) });
+    if (!r.ok) throw new Error('ranking ' + r.status);
+    return r.json();
+  },
+  bestLocal(level) { try { return JSON.parse(store('rpr-best-' + level) || 'null'); } catch (e) { return null; } },
+  saveLocal(level, e) { const b = this.bestLocal(level); if (!b || e.score > b.score) { store('rpr-best-' + level, JSON.stringify(e)); return true; } return false; },
+};
 function onResize(scene, fn) {
   scene.scale.on('resize', fn, scene);
   scene.events.once('shutdown', () => scene.scale.off('resize', fn, scene));
@@ -418,8 +438,9 @@ class Menu extends Phaser.Scene {
     this.group = new ButtonGroup(this, [
       { id: 'play', label: 'Nueva partida' },
       { id: 'levels', label: 'Elegir nivel' },
+      { id: 'ranking', label: 'Ranking' },
       { id: 'options', label: 'Opciones' },
-    ], id => { if (id === 'play') this.startLevel(0); else if (id === 'levels') this.showLevels(); else this.showOptions(); },
+    ], id => { if (id === 'play') this.startLevel(0); else if (id === 'levels') this.showLevels(); else if (id === 'ranking') this.showRanking(0); else this.showOptions(); },
       { ...this.btnOpts(), immediate: id => { if (id === 'play') autoFullscreen(this); } });
     this.place(this.group, delay);
   }
@@ -455,6 +476,42 @@ class Menu extends Phaser.Scene {
     };
     this.group.items.forEach(b => { if (b.id === 'sound' || b.id === 'fs') b.keepOpen = true; });
     this.place(this.group);
+  }
+  // Ranking en línea: top 10 por nivel (con ‹ › para cambiar de nivel) y tu mejor marca local
+  showRanking(level) {
+    this.clearPanel(); this.view = 'ranking';
+    const U = this.U, x = this.colX, n = LEVELS.length;
+    const rows = this.portrait ? 6 : 8, gap = 26 * U;
+    const y0 = Math.min(this.btnY - 6 * U, this.scale.height - (rows * gap + 120 * U));
+    this.group = new ButtonGroup(this, [
+      { id: 'prev', label: '‹' }, { id: 'title', label: LEVELS[level].name }, { id: 'next', label: '›' }, { id: 'back', label: 'Volver' },
+    ], id => {
+      if (id === 'prev') this.showRanking((level + n - 1) % n);
+      else if (id === 'next' || id === 'title') this.showRanking((level + 1) % n);
+      else this.showMain();
+    }, this.btnOpts());
+    const [bp, bt, bn, bb] = this.group.items;
+    bt.setPos(x, y0); bp.setPos(x - bt.pill.width * bt.k / 2 - 26 * U, y0); bn.setPos(x + bt.pill.width * bt.k / 2 + 26 * U, y0);
+    this.group.items.forEach(b => b.keepOpen = b.id !== 'back');
+    const top = y0 + 42 * U;
+    bb.setPos(x, top + rows * gap + 22 * U);
+    this.group.select(3, true);
+    const add = (t, yy, color = GOLD, size = 15) => { const o = this.add.text(x, yy, t, { fontFamily: FONT, fontSize: Math.round(size * U), fontStyle: '700', color }).setOrigin(0.5).setShadow(0, 2, '#000', 4); this.panel.push(o); return o; };
+    const loading = add('Cargando…', top + gap * 2, CREAM);
+    const best = Ranking.bestLocal(level);
+    if (best) add(`Tu mejor marca: ${best.score.toLocaleString('es-CL')} pts · ${fmtTime(best.time)}`, top + rows * gap - 4 * U, '#9fc7b8', 12);
+    const token = this.rankToken = {};
+    Ranking.top(level).then(list => {
+      if (this.rankToken !== token || this.view !== 'ranking') return;
+      loading.destroy();
+      if (!list.length) { add('Aún no hay puntajes. ¡Sé el primero!', top + gap * 2, CREAM); return; }
+      list.slice(0, rows - 1).forEach((e, i) => {
+        add(`${i + 1}.  ${e.name}   ${e.score.toLocaleString('es-CL')}   ${fmtTime(e.time)}`, top + i * gap, i === 0 ? '#ffd27a' : GOLD);
+      });
+    }).catch(() => {
+      if (this.rankToken !== token || this.view !== 'ranking') return;
+      loading.setText('Ranking en línea no disponible por ahora').setColor(CREAM);
+    });
   }
   // Créditos según el diseño de la carpeta UI: "‹ Créditos" y la lista en dorado
   showCredits() {
@@ -634,6 +691,10 @@ class Game extends Phaser.Scene {
     const bars = this.add.graphics(); bars.fillStyle(0xe6d3b1, 1).fillRoundedRect(-6, -7, 4, 14, 1.5).fillRoundedRect(2, -7, 4, 14, 1.5);
     this.pauseBtn.add([pb, bars]).setScale(U).setSize(48, 48).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.openOverlay('pause'));
     if (IS_TOUCH() && !STANDALONE()) this.fsBtn = makeFsButton(this, U);
+    this.elapsed = 0;
+    this.timerTxt = this.add.text(0, 0, '0:00.0', { fontFamily: FONT, fontSize: Math.round(UIT.hud * U), fontStyle: '700', color: CREAM })
+      .setOrigin(0.5).setScrollFactor(0).setDepth(50).setShadow(0, 2, '#000', 5);
+    this.timerPlate = this.add.nineslice(0, 0, 'pill', null, 170, 63, 48, 48, 0, 0).setScale(0.62 * U).setScrollFactor(0).setDepth(49).setAlpha(0.85);
     this.levelCard = this.add.text(0, 0, L.name, { fontFamily: FONT, fontSize: Math.round(18 * U), fontStyle: '700', color: '#f3ead8' })
       .setOrigin(0.5).setScrollFactor(0).setDepth(50).setShadow(0, 2, '#000', 8).setAlpha(0);
     this.tweens.add({ targets: this.levelCard, alpha: 1, duration: 500, delay: 300, hold: 1800, yoyo: true });
@@ -763,6 +824,7 @@ class Game extends Phaser.Scene {
     if (this.fsBtn) this.fsBtn.setPosition(W - m - 18 * U - 50 * U, cy);
     (this.front || []).forEach(o => o.setVisible(this.below === 0));
     this.levelCard.setPosition(W / 2, cy + 44 * U);
+    this.timerTxt.setPosition(W / 2, cy + 1); this.timerPlate.setPosition(W / 2, cy);
     if (this.touchUI) {
       // zona de pulgares: izquierda = mover, derecha = saltar. En vertical van en la franja de tierra bajo el suelo
       const r = UIT.touch * U, rj = UIT.touchJump * U, mx = 22 * U + r;
@@ -836,12 +898,15 @@ class Game extends Phaser.Scene {
     this.sparkle.explode(40, this.L.goal, GY - 170);
     let done = []; try { done = JSON.parse(store('rpr-done') || '[]'); } catch (e) {}
     if (!done.includes(this.levelIndex)) { done.push(this.levelIndex); store('rpr-done', JSON.stringify(done)); }
+    const secs = Math.round(this.elapsed * 10) / 10;
+    this.result = { level: this.levelIndex, maquis: this.maquis, total: this.maquiTotal, time: secs, score: calcScore(this.levelIndex, this.maquis, secs) };
+    this.result.record = Ranking.saveLocal(this.levelIndex, this.result);
     this.time.delayedCall(900, () => this.openOverlay('win'));
   }
   openOverlay(mode) {
     if (mode === 'pause' && this.state !== 'play') return;
     if (this.scene.isActive('Overlay')) return;
-    this.scene.launch('Overlay', { mode, maquis: this.maquis, total: this.maquiTotal, level: this.levelIndex });
+    this.scene.launch('Overlay', { mode, maquis: this.maquis, total: this.maquiTotal, level: this.levelIndex, result: this.result });
     this.scene.pause();
   }
 
@@ -871,6 +936,8 @@ class Game extends Phaser.Scene {
       }
     }
     if (this.state !== 'play') return;
+    this.elapsed += Math.min(dt, 100) / 1000;   // tope por si el navegador se congela un instante
+    this.timerTxt.setText(fmtTime(this.elapsed));
     this.pollTouch();
     const p = this.player, b = p.body, k = this.keys, s = dt / 1000;
     const left = k.left.isDown || k.a.isDown || this.touch.left;
@@ -986,17 +1053,25 @@ class Overlay extends Phaser.Scene {
       if (portrait) this.board.setDisplaySize(W * 0.96, Math.min(H * 0.66, W * 0.96 * 1.3)); else this.board.setDisplaySize(W * 0.96, H * 0.94);
       const next = data.level < LEVELS.length - 1;
       const nb = next ? 3 : 2;
-      const blockH = 120 * U + 44 * U + nb * UIT.btnGap * U;
+      const res = data.result || { maquis: data.maquis, total: data.total, time: 0, score: 0 };
+      const blockH = 170 * U + 44 * U + nb * UIT.btnGap * U;
       const yTop = H / 2 - blockH / 2;
       const ts = Math.min(0.55 * U, W * 0.72 / 693);
-      const title = this.add.image(cx, yTop + 50 * U, 'victoria_titulo').setScale(ts);
-      const icon = this.add.image(0, yTop + 118 * U, 'maqui').setScale(0.32 * U);
-      const done = this.add.text(0, yTop + 118 * U, `${data.maquis} / ${data.total} maquis`, { fontFamily: FONT, fontSize: Math.round(17 * U), fontStyle: '700', color: GOLD }).setOrigin(0, 0.5).setShadow(0, 2, '#000', 6);
+      const title = this.add.image(cx, yTop + 46 * U, 'victoria_titulo').setScale(ts);
+      // fila de estadísticas: maquis · tiempo
+      const stat = `${res.maquis} / ${res.total} maquis   ·   ${fmtTime(res.time)}`;
+      const icon = this.add.image(0, yTop + 106 * U, 'maqui').setScale(0.32 * U);
+      const done = this.add.text(0, yTop + 106 * U, stat, { fontFamily: FONT, fontSize: Math.round(16 * U), fontStyle: '700', color: CREAM }).setOrigin(0, 0.5).setShadow(0, 2, '#000', 6);
       const rowW = icon.displayWidth + 8 * U + done.width; icon.setX(cx - rowW / 2 + icon.displayWidth / 2); done.setX(icon.x + icon.displayWidth / 2 + 8 * U);
-      const sub = next ? null : this.add.text(cx, yTop + 146 * U, '¡Completaste los niveles del prototipo!', { fontFamily: FONT, fontSize: Math.round(13 * U), color: '#cfe0d6' }).setOrigin(0.5);
-      items = [title, icon, done, sub].filter(Boolean);
+      // puntaje: cuenta hacia arriba
+      const scoreTxt = this.add.text(cx, yTop + 140 * U, '0', { fontFamily: FONT, fontSize: Math.round(26 * U), fontStyle: '800', color: GOLD }).setOrigin(0.5).setShadow(0, 2, '#000', 6);
+      const counter = { v: 0 };
+      this.tweens.add({ targets: counter, v: res.score, duration: 1100, delay: 400 * D, ease: 'Cubic.out', onUpdate: () => scoreTxt.setText(Math.round(counter.v).toLocaleString('es-CL') + ' pts') });
+      const sub = res.record ? this.add.text(cx, yTop + 166 * U, '¡Nuevo récord personal!', { fontFamily: FONT, fontSize: Math.round(13 * U), fontStyle: '700', color: '#cfe0d6' }).setOrigin(0.5) : null;
+      this.time.delayedCall(1600 * D + 50, () => this.offerRanking(res));
+      items = [title, icon, done, scoreTxt, sub].filter(Boolean);
       buttons = [...(next ? [{ id: 'next', label: 'Siguiente nivel' }] : []), { id: 'restart', label: 'Repetir nivel' }, { id: 'exit', label: 'Menú principal' }];
-      this.btnY = yTop + (next ? 164 : 184) * U; this.btnGap = UIT.btnGap * U;
+      this.btnY = yTop + 214 * U; this.btnGap = UIT.btnGap * U;
       title.setAlpha(0).setScale(ts * 0.85);
       this.tweens.add({ targets: title, alpha: 1, scale: ts, duration: 520, ease: 'Back.out', delay: 200 * D });
     } else if (mode === 'dead') {
@@ -1050,8 +1125,43 @@ class Overlay extends Phaser.Scene {
     if (!instant) this.group.intro(300);
     onResize(this, () => { const d = { ...this.data_, instant: true }; this.scene.restart(d); });
   }
+  // Si el puntaje entra al top 10 del nivel, aparece un campo para dejar tu nombre en el ranking en línea
+  async offerRanking(res) {
+    if (!res || !res.score || this.closing) return;
+    let list;
+    try { list = await Ranking.top(res.level); } catch (e) { return; }      // ranking aún no configurado / sin conexión
+    if (this.closing || !this.scene.isActive()) return;
+    const qualifies = list.length < 10 || res.score > list[list.length - 1].score;
+    if (!qualifies) return;
+    const kb = this.input.keyboard;
+    const form = document.createElement('form');
+    form.className = 'rpr-rank';
+    form.innerHTML = '<label for="rpr-name">Entraste al ranking. Escribe tu nombre:</label>' +
+      '<div><input id="rpr-name" maxlength="14" autocomplete="nickname" enterkeyhint="send" placeholder="Tu nombre"><button type="submit">Guardar</button></div><p></p>';
+    document.body.appendChild(form);
+    this.rankForm = form;
+    const input = form.querySelector('input'), msg = form.querySelector('p'), btn = form.querySelector('button');
+    input.value = store('rpr-name') || '';
+    input.addEventListener('focus', () => { kb.enabled = false; kb.disableGlobalCapture(); });
+    input.addEventListener('blur', () => { kb.enabled = true; kb.enableGlobalCapture(); });
+    form.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const name = input.value.trim();
+      if (!/^[\p{L}\p{N} _.-]{1,14}$/u.test(name)) { msg.textContent = 'Usa entre 1 y 14 letras o números.'; return; }
+      btn.disabled = true; msg.textContent = 'Guardando…';
+      try {
+        const r = await Ranking.submit({ level: res.level, name, maquis: res.maquis, time: res.time });
+        store('rpr-name', name);
+        msg.textContent = r.rank ? `¡Quedaste en el puesto ${r.rank}!` : '¡Guardado!';
+        input.disabled = true; input.blur();
+        setTimeout(() => form.classList.add('done'), 1800);
+      } catch (e) { msg.textContent = 'No se pudo guardar. Intenta de nuevo.'; btn.disabled = false; }
+    });
+    this.events.once('shutdown', () => { kb.enabled = true; kb.enableGlobalCapture(); form.remove(); });
+  }
   close(id) {
     if (this.closing) return; this.closing = true;
+    if (this.rankForm) this.rankForm.remove();
     const lvl = this.data_.level;
     const fin = this.sound.get('final'); if (fin && id !== 'resume') this.tweens.add({ targets: fin, volume: 0, duration: 400, onComplete: () => this.sound.removeByKey('final') });
     const finish = () => {
