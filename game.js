@@ -247,16 +247,18 @@ const Stars = {
 };
 // ---------- Galería: contenido descargable que se desbloquea con estrellas ----------
 const GALLERY = [
-  { id: 'fondo_bosque', name: 'Fondo · Bosque', need: 2 },
-  { id: 'fondo_cordillera', name: 'Fondo · Cordillera', need: 4 },
-  { id: 'fondo_nocturno', name: 'Fondo · Bosque nocturno', need: 6 },
-  { id: 'portada', name: 'Ilustración de portada', need: 9 },
+  { id: 'fondo_bosque', name: 'Fondo · Bosque', need: 1 },
+  { id: 'personaje', name: 'Diseño de personaje', need: 2 },
+  { id: 'fondo_cordillera', name: 'Fondo · Cordillera', need: 3 },
+  { id: 'conceptual', name: 'Arte conceptual', need: 5 },
+  { id: 'fondo_nocturno', name: 'Fondo · Bosque nocturno', need: 7 },
+  { id: 'splash', name: 'Splash art del pudú', need: 9 },
 ];
-function downloadArt(item) {
-  const mobile = IS_TOUCH() && Math.min(screen.width, screen.height) < 900;
-  const file = `assets/descargas/${item.id}_${mobile ? '1080x1920' : '1920x1080'}.jpg`;
+// fmt: 'movil' (1080×1920, vertical) o 'escritorio' (1920×1080, horizontal)
+function downloadArt(item, fmt) {
+  const file = `assets/descargas/${item.id}_${fmt === 'movil' ? '1080x1920' : '1920x1080'}.jpg`;
   const a = document.createElement('a');
-  a.href = file; a.download = `run-pudu-run_${item.id}_${mobile ? 'celular' : 'escritorio'}.jpg`;
+  a.href = file; a.download = `run-pudu-run_${item.id}_${fmt === 'movil' ? 'celular' : 'escritorio'}.jpg`;
   document.body.appendChild(a); a.click(); a.remove();
 }
 // ---------- Tarjeta para compartir (1080×1350, vertical tipo Instagram) ----------
@@ -632,18 +634,9 @@ class Menu extends Phaser.Scene {
     this.group.items.forEach(b => { if (b.id === 'sound' || b.id === 'fs') b.keepOpen = true; });
     this.place(this.group);
   }
-  // Ranking en línea: panel con podio (top 3), top 10 destacado y lista desplazable hasta el top 100
-  showRanking(level) {
-    this.clearPanel(); this.view = 'ranking'; this.rankLevel = level; this.showLogo(false);
-    if (this.hint) this.hint.setVisible(false);
-    track('ranking_view', { level });
-    const U = this.U, W = this.scale.width, H = this.scale.height, n = LEVELS.length;
-    const cx = this.portrait ? W / 2 : this.colX;
-    const PW = this.portrait ? W * 0.92 : Math.min(W * 0.5, 640 * U);
-    const top0 = this.portrait ? Math.max(H * 0.2, H - Math.min(H * 0.74, 1000 * U) - 16 * U) : H * 0.04;
-    const PH = (this.portrait ? H - 16 * U : H * 0.96) - top0;
-    const x0 = cx - PW / 2, x1 = cx + PW / 2, y0 = top0, y1 = top0 + PH;
-    // Panel con borde orgánico dibujado en vector (se adapta a cualquier tamaño sin pixelarse)
+  // Panel oscuro con borde orgánico dibujado en vector (se adapta a cualquier tamaño sin pixelarse)
+  organicPanel(x0, y0, x1, y1) {
+    const U = this.U, cx = (x0 + x1) / 2, PW = x1 - x0;
     const g = this.add.graphics();
     const rough = (inset, seed) => {
       const pts = [], steps = 64, rr = 22 * U;
@@ -663,7 +656,22 @@ class Menu extends Phaser.Scene {
     // brillo suave arriba
     const shine = this.add.image(cx, y0 + 40 * U, 'glow').setTint(0x6fb3a8).setAlpha(0.12).setScale(PW / 160, 0.5 * U).setBlendMode('ADD');
     this.panel.push(g, shine);
-    g.setAlpha(0); this.tweens.add({ targets: g, alpha: 1, duration: 280 });
+    g.setAlpha(0); shine.setAlpha(0);
+    this.tweens.add({ targets: g, alpha: 1, duration: 280 }); this.tweens.add({ targets: shine, alpha: 0.12, duration: 280 });
+    return g;
+  }
+  // Ranking en línea: panel con podio (top 3), top 10 destacado y lista desplazable hasta el top 100
+  showRanking(level) {
+    this.clearPanel(); this.view = 'ranking'; this.rankLevel = level; this.showLogo(false);
+    if (this.hint) this.hint.setVisible(false);
+    track('ranking_view', { level });
+    const U = this.U, W = this.scale.width, H = this.scale.height, n = LEVELS.length;
+    const cx = this.portrait ? W / 2 : this.colX;
+    const PW = this.portrait ? W * 0.92 : Math.min(W * 0.5, 640 * U);
+    const top0 = this.portrait ? Math.max(H * 0.2, H - Math.min(H * 0.74, 1000 * U) - 16 * U) : H * 0.04;
+    const PH = (this.portrait ? H - 16 * U : H * 0.96) - top0;
+    const x0 = cx - PW / 2, x1 = cx + PW / 2, y0 = top0, y1 = top0 + PH;
+    const g = this.organicPanel(x0, y0, x1, y1);
     // Cabecera ‹ nivel ›
     this.group = new ButtonGroup(this, [
       { id: 'prev', label: '‹' }, { id: 'title', label: LEVELS[level].name }, { id: 'next', label: '›' }, { id: 'back', label: 'Volver' },
@@ -742,42 +750,63 @@ class Menu extends Phaser.Scene {
       if (best) meBar.setText(`Tu mejor marca: ${best.score.toLocaleString('es-CL')} pts · ${fmtTime(best.time)}`);
     });
   }
-  // Galería: fondos e ilustración descargables; se desbloquean juntando estrellas (maquis dorados)
+  // Galería: fondos e ilustraciones descargables en vertical (celular) y horizontal (escritorio);
+  // se desbloquean juntando estrellas (maquis dorados)
   showGallery() {
     this.clearPanel(); this.view = 'gallery'; track('gallery');
-    const U = this.U, x = this.colX, H = this.scale.height, have = Stars.total();
-    const tw = Math.min(132 * U, (this.portrait ? this.scale.width * 0.8 : this.scale.width * 0.36) / 2 - 10 * U), th = tw * 9 / 16;
-    const cellH = th + 34 * U, gx = tw + 18 * U;
-    const blockH = 30 * U + 2 * cellH + 12 * U + 50 * U;
-    const y0 = Math.max(16 * U, Math.min(this.btnY - 6 * U, H - 40 * U - blockH));
-    this.showLogo(y0 - 20 * U > this.logoBottom);
-    const head = this.add.text(x, y0, `Galería · ${have} / ${LEVELS.length * 3} estrellas`, { fontFamily: FONT, fontSize: Math.round(15 * U), fontStyle: '700', color: GOLD }).setOrigin(0.5).setShadow(0, 2, '#000', 4);
+    this.showLogo(false); if (this.hint) this.hint.setVisible(false);
+    const U = this.U, W = this.scale.width, H = this.scale.height, have = Stars.total();
+    const x = this.portrait ? W / 2 : this.colX, cols = this.portrait ? 2 : 3, rows = Math.ceil(GALLERY.length / cols);
+    const avail = this.portrait ? W * 0.9 : Math.min(W * 0.52, 640 * U), gap = 16 * U;
+    let tw = Math.min(150 * U, (avail - (cols - 1) * gap) / cols);
+    const fixedH = 40 * U + 84 * U, cellExtra = 50 * U;
+    tw = Math.min(tw, ((H * 0.94 - fixedH) / rows - cellExtra - 6 * U) * 16 / 9);
+    const th = tw * 9 / 16, cellH = th + cellExtra, gx = tw + gap;
+    const blockH = 40 * U + rows * cellH + 84 * U;
+    const y0 = (H - blockH) / 2;
+    this.organicPanel(x - avail / 2 - 12 * U, y0 - 10 * U, x + avail / 2 + 12 * U, y0 + blockH + 4 * U);
+    const head = this.add.text(x, y0 + 12 * U, `Galería · ${have} / ${LEVELS.length * 3} estrellas`, { fontFamily: FONT, fontSize: Math.round(15 * U), fontStyle: '700', color: GOLD }).setOrigin(0.5).setShadow(0, 2, '#000', 4);
     this.panel.push(head);
+    const link = (lx, ly, label, cb) => {
+      const t = this.add.text(lx, ly, label, { fontFamily: FONT, fontSize: Math.round(11 * U), fontStyle: '800', color: '#9fe3c4' }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+      t.on('pointerover', () => t.setColor('#ffffff')).on('pointerout', () => t.setColor('#9fe3c4')).on('pointerup', cb);
+      return t;
+    };
     GALLERY.forEach((g, i) => {
-      const cx = x + (i % 2 ? 1 : -1) * gx / 2, cy = y0 + 30 * U + Math.floor(i / 2) * cellH + th / 2;
+      const c = i % cols, r = Math.floor(i / cols);
+      const cx = x + (c - (cols - 1) / 2) * gx, cy = y0 + 40 * U + r * cellH + th / 2;
       const open = have >= g.need;
       const frame = this.add.rectangle(cx, cy, tw + 6 * U, th + 6 * U, 0x081a1a).setStrokeStyle(2 * U, open ? 0xc9a46c : 0x3a4c4c);
       const im = this.add.image(cx, cy, 'thumb_' + g.id).setDisplaySize(tw, th);
       if (!open) im.setTint(0x2a3436);
-      const lab = this.add.text(cx, cy + th / 2 + 14 * U, open ? g.name : `${g.need} estrellas`, { fontFamily: FONT, fontSize: Math.round(11 * U), fontStyle: '700', color: open ? CREAM : '#8aa39a' }).setOrigin(0.5);
+      const lab = this.add.text(cx, cy + th / 2 + 14 * U, g.name, { fontFamily: FONT, fontSize: Math.round(11 * U), fontStyle: '700', color: open ? CREAM : '#8aa39a' }).setOrigin(0.5);
+      if (lab.width > tw + gap * 0.6) lab.setScale((tw + gap * 0.6) / lab.width);
       const parts = [frame, im, lab];
-      if (!open) parts.push(this.add.image(cx, cy, 'maqui_gold').setScale(0.16 * U).setTint(0x7d8c86).setAlpha(0.85));
+      if (!open) parts.push(this.add.image(cx, cy, 'maqui_gold').setScale(0.16 * U).setTint(0x7d8c86).setAlpha(0.85),
+        this.add.text(cx, cy + th / 2 + 32 * U, `Necesitas ${g.need} estrellas`, { fontFamily: FONT, fontSize: Math.round(10 * U), fontStyle: '700', color: '#6f8a82' }).setOrigin(0.5));
       else {
-        const dl = this.add.text(cx + tw / 2 - 6 * U, cy + th / 2 - 6 * U, '↓', { fontFamily: FONT, fontSize: Math.round(16 * U), fontStyle: '800', color: '#ffffff', backgroundColor: '#1d3b3a', padding: { x: 5 * U, y: 1 * U } }).setOrigin(1);
-        parts.push(dl);
+        const dl = (fmt) => { playSfx(this, 'click', { volume: 0.5 }); downloadArt(g, fmt); track('download', { id: g.id + '_' + fmt }); showToast(this, `Descargando ${g.name} (${fmt === 'movil' ? 'celular' : 'escritorio'})…`); };
+        const ly = cy + th / 2 + 32 * U;
+        const l1 = link(cx - tw * 0.24, ly, 'Celular', () => dl('movil'));
+        const l2 = link(cx + tw * 0.24, ly, 'Escritorio', () => dl('escritorio'));
+        const sep = this.add.text(cx, ly, '·', { fontFamily: FONT, fontSize: Math.round(11 * U), color: '#5f7f77' }).setOrigin(0.5);
+        parts.push(l1, sep, l2);
+        // tocar la miniatura descarga el formato de este dispositivo
+        const mine = IS_TOUCH() && Math.min(screen.width, screen.height) < 900 ? 'movil' : 'escritorio';
         im.setInteractive({ useHandCursor: true });
         im.on('pointerover', () => { frame.setStrokeStyle(3 * U, 0xffd27a); this.tweens.add({ targets: im, displayWidth: tw * 1.04, displayHeight: th * 1.04, duration: 140 }); });
         im.on('pointerout', () => { frame.setStrokeStyle(2 * U, 0xc9a46c); this.tweens.add({ targets: im, displayWidth: tw, displayHeight: th, duration: 140 }); });
-        im.on('pointerup', () => { playSfx(this, 'click', { volume: 0.5 }); downloadArt(g); track('download', { id: g.id }); showToast(this, 'Descargando ' + g.name + '…'); });
+        im.on('pointerup', () => dl(mine));
       }
-      parts.forEach(o => { const a = o.alpha; o.setAlpha(0); this.tweens.add({ targets: o, alpha: a, duration: 320, delay: 80 + i * 70 }); });
+      parts.forEach(o => { const a = o.alpha; o.setAlpha(0); this.tweens.add({ targets: o, alpha: a, duration: 320, delay: 80 + i * 60 }); });
       this.panel.push(...parts);
     });
-    const hint = this.add.text(x, y0 + 30 * U + 2 * cellH + 2 * U, have < 9 ? 'Gana estrellas en cada nivel para desbloquear más arte' : '¡Desbloqueaste todo el arte!', { fontFamily: FONT, fontSize: Math.round(11 * U), color: '#9fbdb2' }).setOrigin(0.5);
+    const by = y0 + 40 * U + rows * cellH;
+    const hint = this.add.text(x, by + 8 * U, have < LEVELS.length * 3 ? 'Gana estrellas en cada nivel para desbloquear más arte' : '¡Desbloqueaste todo el arte!', { fontFamily: FONT, fontSize: Math.round(11 * U), color: '#9fbdb2' }).setOrigin(0.5);
     this.panel.push(hint);
-    this.group = new ButtonGroup(this, [{ id: 'back', label: 'Volver' }], () => this.showMain(), this.btnOpts());
-    this.group.layout(x, y0 + 30 * U + 2 * cellH + 34 * U, 0); this.group.intro(0);
-    this.input.keyboard.once('keydown-ESC', () => { if (this.view === 'gallery') this.showMain(); });
+    this.group = new ButtonGroup(this, [{ id: 'back', label: 'Volver' }], () => { if (this.hint) this.hint.setVisible(true); this.showMain(); }, this.btnOpts());
+    this.group.layout(x, by + 46 * U, 0); this.group.intro(0);
+    this.input.keyboard.once('keydown-ESC', () => { if (this.view === 'gallery') { if (this.hint) this.hint.setVisible(true); this.showMain(); } });
   }
   // Créditos según el diseño de la carpeta UI: "‹ Créditos" y la lista en dorado
   showCredits() {
