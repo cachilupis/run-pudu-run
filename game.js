@@ -7,11 +7,29 @@ const GY = 590;             // superficie del suelo
 const DEEP = 1800;          // hasta dónde se dibuja la tierra hacia abajo (pantallas verticales)
 
 // ---------- Tamaño lógico adaptable (horizontal / vertical) ----------
+// Tamaño lógico (720 de alto en horizontal / 720 de ancho en vertical) × R, la resolución real de la pantalla.
+// Así el lienzo se dibuja con los píxeles reales del dispositivo y textos y arte se ven nítidos.
 function computeSize() {
   const w = window.innerWidth || 1280, h = window.innerHeight || 720;
-  if (w >= h) return { W: Math.round(Math.min(1700, Math.max(960, 720 * w / h))), H: 720 };
-  return { W: 720, H: Math.round(Math.min(1560, Math.max(900, 720 * h / w))) };
+  const L = w >= h ? { W: Math.round(Math.min(1700, Math.max(960, 720 * w / h))), H: 720 }
+                   : { W: 720, H: Math.round(Math.min(1560, Math.max(900, 720 * h / w))) };
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const R = Math.max(1, Math.min(window.RPR_RCAP || 2, Math.round(Math.min(w / L.W, h / L.H) * dpr * 4) / 4));
+  return { W: Math.round(L.W * R), H: Math.round(L.H * R), R, LW: L.W, LH: L.H };
 }
+// Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
+const HI = 2;
+// La píldora de los botones es 4x: tamaños y cortes del 9-slice × PILL, escala ÷ PILL
+const PILL = 4;
+const RES = () => (window.RPR_SIZE && window.RPR_SIZE.R) || 1;
+// Todas las escenas trabajan en coordenadas lógicas; la cámara amplía × R al dibujar.
+function view(scene) { const R = RES(); return { W: scene.scale.width / R, H: scene.scale.height / R }; }
+function zoomCam(scene) { scene.cameras.main.setOrigin(0, 0).setZoom(RES()); }
+// Los textos se rasterizan a la resolución real (si no, se verían borrosos al ampliar)
+(() => {
+  const F = Phaser.GameObjects.GameObjectFactory.prototype, base = F.text;
+  F.text = function (x, y, t, style) { return base.call(this, x, y, t, { resolution: RES(), ...(style || {}) }); };
+})();
 
 // ---------- Física ----------
 const PHYS = {
@@ -129,12 +147,14 @@ function toggleMute(scene) {
 }
 // Escala de UI: 1 unidad ≈ 1 px CSS real. En celular vertical el lienzo lógico (720 px de ancho)
 // se muestra a ~390 px, así que sin esto los textos se verían a la mitad de tamaño.
+// Escala de la UI. Las escenas de menú dibujan en píxeles reales (× R); el juego usa una cámara con zoom R
+// y coordenadas lógicas, por eso su HUD no lleva el factor R.
 function uiK(scene) {
   const d = scene.scale.displaySize.width || window.innerWidth;
-  return Phaser.Math.Clamp(scene.scale.gameSize.width / d, 0.8, 2.2);
+  return Phaser.Math.Clamp(scene.scale.gameSize.width / RES() / d, 0.8, 2.2);
 }
 // Tokens de UI (en px CSS): tamaños consistentes en todas las pantallas
-const UIT = { btn: 18, btnGap: 46, small: 12, hud: 16, title: 0.62, touch: 34, touchJump: 40 };
+const UIT = { btn: 18, btnGap: 46, small: 13, hud: 16, title: 0.62, touch: 34, touchJump: 40 };
 const GOLD = '#c9a46c', CREAM = '#e6d3b1';
 const IS_TOUCH = () => ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || (window.matchMedia && matchMedia('(pointer: coarse)').matches);
 const STANDALONE = () => window.RPR_FS.standalone();
@@ -204,7 +224,8 @@ const Ranking = {
 // Coordenadas del juego → pantalla (para ubicar campos HTML sobre el lienzo)
 function toScreen(scene, x, y) {
   const r = scene.game.canvas.getBoundingClientRect();
-  return [r.left + x * r.width / scene.scale.width, r.top + y * r.height / scene.scale.height, r.width / scene.scale.width];
+  const v = view(scene);
+  return [r.left + x * r.width / v.W, r.top + y * r.height / v.H, r.width / v.W];
 }
 // Campo de nombre (HTML para que funcione el teclado del celular), ubicado sobre el panel
 function nameForm(scene, x, y, { label = 'Tu nombre para el ranking', onSave, onCancel } = {}) {
@@ -314,7 +335,7 @@ class TextButton {
   constructor(scene, label, onPick, size = 21) {
     this.scene = scene; this.onPick = onPick;
     this.k = 0.82 * size / 21;                       // la píldora crece con la tipografía
-    this.pill = scene.add.nineslice(0, 0, 'pill', null, 200, 63, 48, 48, 0, 0).setAlpha(0).setScale(this.k);
+    this.pill = scene.add.nineslice(0, 0, 'pill', null, 200 * PILL, 63 * PILL, 48 * PILL, 48 * PILL, 0, 0).setAlpha(0).setScale(this.k / PILL);
     this.txt = scene.add.text(0, 0, label, { fontFamily: FONT, fontSize: Math.round(size), fontStyle: '700', color: CREAM })
       .setOrigin(0.5).setShadow(0, 2, '#000', 4);
     this.zone = scene.add.zone(0, 0, 10, 10).setInteractive({ useHandCursor: true });
@@ -324,8 +345,8 @@ class TextButton {
   }
   setLabel(l) {
     this.txt.setText(l);
-    this.pill.setSize(Math.max(170, this.txt.width / this.k + 84), 63);
-    this.zone.setSize(this.pill.width * this.k, Math.max(this.minH, 63 * this.k));
+    this.pill.setSize(Math.max(170, this.txt.width / this.k + 84) * PILL, 63 * PILL);
+    this.zone.setSize(this.pill.width / PILL * this.k, Math.max(this.minH, 63 * this.k));
   }
   setPos(x, y) { this.x = x; this.y = y; [this.pill, this.txt, this.zone].forEach(o => o.setPosition(x, y)); return this; }
   setDepth(d) { [this.pill, this.txt].forEach(o => o.setDepth(d)); this.zone.setDepth(d + 1); return this; }
@@ -382,7 +403,7 @@ class ButtonGroup {
     playSfx(this.scene, 'click', { volume: 0.5 });
     if (b.id === 'toggle' || b.keepOpen) { this.onPick(b.id, b); return; }
     this.done = true;
-    this.scene.tweens.add({ targets: b.pill, scaleX: b.k * 0.93, scaleY: b.k * 0.93, duration: 70, yoyo: true, onComplete: () => this.onPick(b.id, b) });
+    this.scene.tweens.add({ targets: b.pill, scaleX: b.k / PILL * 0.93, scaleY: b.k / PILL * 0.93, duration: 70, yoyo: true, onComplete: () => this.onPick(b.id, b) });
   }
   destroy() {
     const k = this.scene.input.keyboard;
@@ -417,17 +438,18 @@ function makeTextures(scene) {
 class Preload extends Phaser.Scene {
   constructor() { super('Preload'); }
   preload() {
-    const { width: W, height: H } = this.scale;
+    zoomCam(this);
+    const { W, H } = view(this);
     const bar = this.add.rectangle(W / 2 - 160, H / 2, 4, 4, 0x6fc79a).setOrigin(0, 0.5);
     this.add.rectangle(W / 2, H / 2, 324, 8).setStrokeStyle(1, 0x2f5a52);
     this.add.text(W / 2, H / 2 - 30, 'Cargando el bosque…', { fontFamily: FONT, fontSize: 18, color: '#9fc7b8' }).setOrigin(0.5);
     this.load.on('progress', p => bar.width = 320 * p);
     const A = 'assets/';
-    ['w1_far','w1_mount','w1_trees','w1_near','b2_clouds','b2_mount','b2_cliff','b2_trunk','b2_tree','w2_far','w2_mid','w2_rays','w2_near','w2_front','cover_art','victory_frame','victoria_titulo']
+    ['w1_far','w1_mount','w1_trees','w1_near','b2_clouds','b2_mount','b2_cliff','b2_trunk','b2_tree','w2_far','w2_mid','w2_rays','w2_near','w2_front','cover_art','victory_frame','victoria_titulo','logo','board','pausa_title','defeat_title']
       .forEach(k => this.load.image(k, A + k + '.webp'));
     ['g_mid','g_edgeL','g_edgeR','g_mid_ext','g_edgeL_ext','g_edgeR_ext','pillar','pillar_ext','island','block_a','block_b','block_c',
      'stump','fern','bush_big','bush_s','tuft_a','tuft_b','tuft_c','spikes_a','spikes_b','spike_c','spike_d',
-     'board','pausa_title','pill','maqui','logo','defeat_frame','defeat_title','rays_a','rays_b',
+     'pill','maqui','defeat_frame','rays_a','rays_b',
      'cover_shadow','maqui_gold','fg_fern','fg_bush','fg_0396','fg_0399','fg_0397','soft_bush','soft_fern',
      'fol_0396','fol_0397','fol_0398','fol_0399','fol_0400','fol_0401']
       .forEach(k => this.load.image(k, A + k + '.png'));
@@ -452,7 +474,8 @@ class Preload extends Phaser.Scene {
 class Menu extends Phaser.Scene {
   constructor() { super('Menu'); }
   create(data = {}) {
-    const { width: W, height: H } = this.scale;
+    zoomCam(this);
+    const { W, H } = view(this);
     const portrait = H > W;
     const U = this.U = uiK(this);
     this.registry.set('wantMusic', null); this.registry.set('wantAmb', 'birds');
@@ -540,9 +563,9 @@ class Menu extends Phaser.Scene {
       const total = lh + 34 * U + (nMain - 1) * this.gap + 22 * U;
       logoY = Math.max(10, (H - 40 * U - total) / 2) + lh / 2;
     }
-    const logo = this.logo = this.add.image(colX, logoY, 'logo').setScale(logoS * 0.85).setAlpha(0);
+    const logo = this.logo = this.add.image(colX, logoY, 'logo').setScale(logoS * 0.85 / HI).setAlpha(0);
     this.logoBottom = logoY + 501 * logoS * 0.5;
-    this.tweens.add({ targets: logo, alpha: 1, scale: logoS, duration: 700, delay: 250, ease: 'Back.out' });
+    this.tweens.add({ targets: logo, alpha: 1, scale: logoS / HI, duration: 700, delay: 250, ease: 'Back.out' });
     this.btnY = portrait ? logoY + pLogoH * 0.5 + 28 * U : logoY + 501 * logoS * 0.5 + 34 * U;
     this.portrait = portrait;
     this.colX = colX;
@@ -598,7 +621,7 @@ class Menu extends Phaser.Scene {
     const U = this.U, st = Stars.all();
     this.group.items.forEach((b, i) => {
       if (i >= LEVELS.length) return;
-      const x0 = b.x + b.pill.width * b.k / 2 + 4 * U;
+      const x0 = b.x + b.pill.width / PILL * b.k / 2 + 4 * U;
       for (let j = 0; j < 3; j++) {
         const on = j < (st[i] || 0);
         const m = this.add.image(x0 + j * 19 * U, b.y, 'maqui_gold').setScale(0.085 * U).setAlpha(0);
@@ -608,7 +631,7 @@ class Menu extends Phaser.Scene {
       }
     });
     const tot = this.add.text(this.colX, this.btnY + LEVELS.length * this.gap + this.gap * 0.62 + 8 * U, `Estrellas: ${Stars.total()} / ${LEVELS.length * 3}`,
-      { fontFamily: FONT, fontSize: Math.round(12 * U), fontStyle: '700', color: '#9fc7b8' }).setOrigin(0.5).setAlpha(0);
+      { fontFamily: FONT, fontSize: Math.round(14 * U), fontStyle: '700', color: '#9fc7b8' }).setOrigin(0.5).setAlpha(0);
     this.group.items[LEVELS.length].setPos(this.colX, this.btnY + LEVELS.length * this.gap + 14 * U);
     tot.setY(this.btnY + (LEVELS.length + 1) * this.gap - 2 * U);
     this.tweens.add({ targets: tot, alpha: 0.9, duration: 400, delay: 350 }); this.panel.push(tot);
@@ -665,7 +688,7 @@ class Menu extends Phaser.Scene {
     this.clearPanel(); this.view = 'ranking'; this.rankLevel = level; this.showLogo(false);
     if (this.hint) this.hint.setVisible(false);
     track('ranking_view', { level });
-    const U = this.U, W = this.scale.width, H = this.scale.height, n = LEVELS.length;
+    const U = this.U, { W, H } = view(this), n = LEVELS.length;
     const cx = this.portrait ? W / 2 : this.colX;
     const PW = this.portrait ? W * 0.92 : Math.min(W * 0.5, 640 * U);
     const top0 = this.portrait ? Math.max(H * 0.2, H - Math.min(H * 0.74, 1000 * U) - 16 * U) : H * 0.04;
@@ -682,19 +705,20 @@ class Menu extends Phaser.Scene {
     }, this.btnOpts());
     const [bp, bt, bn, bb] = this.group.items;
     const hy = y0 + 34 * U;
-    bt.setPos(cx, hy); bp.setPos(cx - bt.pill.width * bt.k / 2 - 24 * U, hy); bn.setPos(cx + bt.pill.width * bt.k / 2 + 24 * U, hy);
+    const hw = bt.pill.width / PILL * bt.k / 2;
+    bt.setPos(cx, hy); bp.setPos(cx - hw - 24 * U, hy); bn.setPos(cx + hw + 24 * U, hy);
     bb.setPos(cx, y1 - 30 * U);
     this.group.items.forEach(b => b.keepOpen = b.id !== 'back');
     this.group.select(3, true);
     const txt = (t, x, y, size, color, o = {}) => this.add.text(x, y, t, { fontFamily: FONT, fontSize: Math.round(size * U), fontStyle: o.w || '700', color }).setOrigin(o.ox ?? 0.5, 0.5).setShadow(0, 2, '#000', 4);
-    const sub = txt('Cargando…', cx, y0 + 66 * U, 12, '#9fc7b8'); this.panel.push(sub);
+    const sub = txt('Cargando…', cx, y0 + 66 * U, 13, '#9fc7b8'); this.panel.push(sub);
     // Zona de la lista (con máscara para desplazar)
     const lt = y0 + 84 * U, lb = y1 - 98 * U, lh = lb - lt;
     const list = this.add.container(0, lt); this.panel.push(list);
     const mshape = this.make.graphics({ add: false }).fillRect(x0 + 6 * U, lt, PW - 12 * U, lh);
     list.setMask(mshape.createGeometryMask());
     this.panel.push({ destroy: () => mshape.destroy() });
-    const meBar = txt('', cx, y1 - 70 * U, 13, CREAM); this.panel.push(meBar);
+    const meBar = txt('', cx, y1 - 70 * U, 14, CREAM); this.panel.push(meBar);
     const token = this.rankToken = {};
     const best = Ranking.bestLocal(level);
     Ranking.top(level).then(({ scores, players, me }) => {
@@ -705,10 +729,10 @@ class Menu extends Phaser.Scene {
       const medal = [0xffd27a, 0xdfe6ea, 0xd9965f];
       scores.forEach((r, i) => {
         const tier = i < 3 ? 0 : i < 10 ? 1 : 2;
-        const rh = [46, 34, 28][tier] * U, fs = [18, 15, 13][tier], col = tier === 0 ? ['#ffd27a', '#eef3f5', '#e3a774'][i] : tier === 1 ? GOLD : CREAM;
+        const rh = [48, 36, 31][tier] * U, fs = [19, 16, 14][tier], col = tier === 0 ? ['#ffd27a', '#eef3f5', '#e3a774'][i] : tier === 1 ? GOLD : CREAM;
         if ((i === 3 || i === 10) && y > 0) {   // separadores entre tramos
           const sep = this.add.rectangle(cx, y + 6 * U, PW - 2 * pad, 1 * U, 0xc9a46c, 0.3);
-          const lab = txt(i === 3 ? 'TOP 10' : 'TOP 100', cx, y + 6 * U, 9, '#8fb0a6', { w: '800' }).setBackgroundColor('#041012').setPadding(6 * U, 0);
+          const lab = txt(i === 3 ? 'TOP 10' : 'TOP 100', cx, y + 6 * U, 10, '#8fb0a6', { w: '800' }).setBackgroundColor('#041012').setPadding(6 * U, 0);
           list.add([sep, lab]); y += 14 * U;
         }
         const yc = y + rh / 2, objs = [];
@@ -733,12 +757,12 @@ class Menu extends Phaser.Scene {
       // Desplazamiento: arrastre (táctil/ratón) y rueda
       const maxS = Math.max(0, y - lh);
       if (maxS > 0) {
-        const more = txt('Desliza para ver más  ⌄', cx, lb - 8 * U, 10, '#8fb0a6'); this.panel.push(more);
+        const more = txt('Desliza para ver más  ⌄', cx, lb - 8 * U, 12, '#8fb0a6'); this.panel.push(more);
         const setS = v => { list.y = lt - Phaser.Math.Clamp(v, 0, maxS); more.setAlpha(list.y <= lt - maxS + 2 ? 0 : 0.9); };
         let drag = null;
-        const inside = p => p.x > x0 && p.x < x1 && p.y > lt && p.y < lb;
-        const down = p => { if (inside(p)) drag = { y: p.y, s: lt - list.y }; };
-        const move = p => { if (drag && p.isDown) setS(drag.s - (p.y - drag.y)); };
+        const R = RES(), inside = p => p.x / R > x0 && p.x / R < x1 && p.y / R > lt && p.y / R < lb;
+        const down = p => { if (inside(p)) drag = { y: p.y / R, s: lt - list.y }; };
+        const move = p => { if (drag && p.isDown) setS(drag.s - (p.y / R - drag.y)); };
         const up = () => { drag = null; };
         const wheel = (p, o, dx, dy) => { if (inside(p)) setS(lt - list.y + dy * 0.6); };
         this.input.on('pointerdown', down); this.input.on('pointermove', move); this.input.on('pointerup', up); this.input.on('wheel', wheel);
@@ -755,11 +779,11 @@ class Menu extends Phaser.Scene {
   showGallery() {
     this.clearPanel(); this.view = 'gallery'; track('gallery');
     this.showLogo(false); if (this.hint) this.hint.setVisible(false);
-    const U = this.U, W = this.scale.width, H = this.scale.height, have = Stars.total();
+    const U = this.U, { W, H } = view(this), have = Stars.total();
     const x = this.portrait ? W / 2 : this.colX, cols = this.portrait ? 2 : 3, rows = Math.ceil(GALLERY.length / cols);
     const avail = this.portrait ? W * 0.9 : Math.min(W * 0.52, 640 * U), gap = 16 * U;
     let tw = Math.min(150 * U, (avail - (cols - 1) * gap) / cols);
-    const fixedH = 40 * U + 84 * U, cellExtra = 50 * U;
+    const fixedH = 40 * U + 84 * U, cellExtra = 56 * U;
     tw = Math.min(tw, ((H * 0.94 - fixedH) / rows - cellExtra - 6 * U) * 16 / 9);
     const th = tw * 9 / 16, cellH = th + cellExtra, gx = tw + gap;
     const blockH = 40 * U + rows * cellH + 84 * U;
@@ -768,7 +792,7 @@ class Menu extends Phaser.Scene {
     const head = this.add.text(x, y0 + 12 * U, `Galería · ${have} / ${LEVELS.length * 3} estrellas`, { fontFamily: FONT, fontSize: Math.round(15 * U), fontStyle: '700', color: GOLD }).setOrigin(0.5).setShadow(0, 2, '#000', 4);
     this.panel.push(head);
     const link = (lx, ly, label, cb) => {
-      const t = this.add.text(lx, ly, label, { fontFamily: FONT, fontSize: Math.round(11 * U), fontStyle: '800', color: '#9fe3c4' }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+      const t = this.add.text(lx, ly, label, { fontFamily: FONT, fontSize: Math.round(13 * U), fontStyle: '800', color: '#9fe3c4' }).setOrigin(0.5).setInteractive({ useHandCursor: true });
       t.on('pointerover', () => t.setColor('#ffffff')).on('pointerout', () => t.setColor('#9fe3c4')).on('pointerup', cb);
       return t;
     };
@@ -779,17 +803,17 @@ class Menu extends Phaser.Scene {
       const frame = this.add.rectangle(cx, cy, tw + 6 * U, th + 6 * U, 0x081a1a).setStrokeStyle(2 * U, open ? 0xc9a46c : 0x3a4c4c);
       const im = this.add.image(cx, cy, 'thumb_' + g.id).setDisplaySize(tw, th);
       if (!open) im.setTint(0x2a3436);
-      const lab = this.add.text(cx, cy + th / 2 + 14 * U, g.name, { fontFamily: FONT, fontSize: Math.round(11 * U), fontStyle: '700', color: open ? CREAM : '#8aa39a' }).setOrigin(0.5);
+      const lab = this.add.text(cx, cy + th / 2 + 14 * U, g.name, { fontFamily: FONT, fontSize: Math.round(13 * U), fontStyle: '700', color: open ? CREAM : '#8aa39a' }).setOrigin(0.5);
       if (lab.width > tw + gap * 0.6) lab.setScale((tw + gap * 0.6) / lab.width);
       const parts = [frame, im, lab];
       if (!open) parts.push(this.add.image(cx, cy, 'maqui_gold').setScale(0.16 * U).setTint(0x7d8c86).setAlpha(0.85),
-        this.add.text(cx, cy + th / 2 + 32 * U, `Necesitas ${g.need} estrellas`, { fontFamily: FONT, fontSize: Math.round(10 * U), fontStyle: '700', color: '#6f8a82' }).setOrigin(0.5));
+        this.add.text(cx, cy + th / 2 + 32 * U, `Necesitas ${g.need} estrellas`, { fontFamily: FONT, fontSize: Math.round(12 * U), fontStyle: '700', color: '#6f8a82' }).setOrigin(0.5));
       else {
         const dl = (fmt) => { playSfx(this, 'click', { volume: 0.5 }); downloadArt(g, fmt); track('download', { id: g.id + '_' + fmt }); showToast(this, `Descargando ${g.name} (${fmt === 'movil' ? 'celular' : 'escritorio'})…`); };
-        const ly = cy + th / 2 + 32 * U;
+        const ly = cy + th / 2 + 34 * U;
         const l1 = link(cx - tw * 0.24, ly, 'Celular', () => dl('movil'));
         const l2 = link(cx + tw * 0.24, ly, 'Escritorio', () => dl('escritorio'));
-        const sep = this.add.text(cx, ly, '·', { fontFamily: FONT, fontSize: Math.round(11 * U), color: '#5f7f77' }).setOrigin(0.5);
+        const sep = this.add.text(cx, ly, '·', { fontFamily: FONT, fontSize: Math.round(13 * U), color: '#5f7f77' }).setOrigin(0.5);
         parts.push(l1, sep, l2);
         // tocar la miniatura descarga el formato de este dispositivo
         const mine = IS_TOUCH() && Math.min(screen.width, screen.height) < 900 ? 'movil' : 'escritorio';
@@ -802,7 +826,7 @@ class Menu extends Phaser.Scene {
       this.panel.push(...parts);
     });
     const by = y0 + 40 * U + rows * cellH;
-    const hint = this.add.text(x, by + 8 * U, have < LEVELS.length * 3 ? 'Gana estrellas en cada nivel para desbloquear más arte' : '¡Desbloqueaste todo el arte!', { fontFamily: FONT, fontSize: Math.round(11 * U), color: '#9fbdb2' }).setOrigin(0.5);
+    const hint = this.add.text(x, by + 8 * U, have < LEVELS.length * 3 ? 'Gana estrellas en cada nivel para desbloquear más arte' : '¡Desbloqueaste todo el arte!', { fontFamily: FONT, fontSize: Math.round(13 * U), color: '#9fbdb2' }).setOrigin(0.5);
     this.panel.push(hint);
     this.group = new ButtonGroup(this, [{ id: 'back', label: 'Volver' }], () => { if (this.hint) this.hint.setVisible(true); this.showMain(); }, this.btnOpts());
     this.group.layout(x, by + 46 * U, 0); this.group.intro(0);
@@ -834,6 +858,7 @@ class Menu extends Phaser.Scene {
 class Game extends Phaser.Scene {
   constructor() { super('Game'); }
   create(data = {}) {
+    this.zoomR = true;
     const L = this.L = LEVELS[this.levelIndex = data.level || 0];
     // la escena se reutiliza entre niveles: limpiar referencias del nivel anterior
     this.front = []; this.rayGroups = this.clouds = this.leaves = this.fireflies = this.sun = this.touchUI = null; this.rootDefs = [];
@@ -978,7 +1003,7 @@ class Game extends Phaser.Scene {
 
     // HUD (a escala de UI: mismo tamaño real en escritorio y celular)
     const U = this.U = uiK(this);
-    this.hudPlate = this.add.nineslice(0, 0, 'pill', null, 150, 63, 48, 48, 0, 0).setOrigin(0, 0.5).setScale(0.62 * U).setScrollFactor(0).setDepth(49).setAlpha(0.85);
+    this.hudPlate = this.add.nineslice(0, 0, 'pill', null, 150 * PILL, 63 * PILL, 48 * PILL, 48 * PILL, 0, 0).setOrigin(0, 0.5).setScale(0.62 * U / PILL).setScrollFactor(0).setDepth(49).setAlpha(0.85);
     this.hudIcon = this.add.image(0, 0, 'maqui').setScrollFactor(0).setScale(0.34 * U).setDepth(50);
     this.hud = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: Math.round(UIT.hud * U), fontStyle: '700', color: CREAM })
       .setOrigin(0, 0.5).setScrollFactor(0).setDepth(50).setShadow(0, 2, '#000', 5);
@@ -990,7 +1015,7 @@ class Game extends Phaser.Scene {
     this.elapsed = 0;
     this.timerTxt = this.add.text(0, 0, '0:00.0', { fontFamily: FONT, fontSize: Math.round(UIT.hud * U), fontStyle: '700', color: CREAM })
       .setOrigin(0.5).setScrollFactor(0).setDepth(50).setShadow(0, 2, '#000', 5);
-    this.timerPlate = this.add.nineslice(0, 0, 'pill', null, 170, 63, 48, 48, 0, 0).setScale(0.62 * U).setScrollFactor(0).setDepth(49).setAlpha(0.85);
+    this.timerPlate = this.add.nineslice(0, 0, 'pill', null, 170 * PILL, 63 * PILL, 48 * PILL, 48 * PILL, 0, 0).setScale(0.62 * U / PILL).setScrollFactor(0).setDepth(49).setAlpha(0.85);
     this.levelCard = this.add.text(0, 0, L.name, { fontFamily: FONT, fontSize: Math.round(18 * U), fontStyle: '700', color: '#f3ead8' })
       .setOrigin(0.5).setScrollFactor(0).setDepth(50).setShadow(0, 2, '#000', 8).setAlpha(0);
     this.tweens.add({ targets: this.levelCard, alpha: 1, duration: 500, delay: 300, hold: 1800, yoyo: true });
@@ -1010,10 +1035,9 @@ class Game extends Phaser.Scene {
     this.events.on('resume', onResume); this.events.once('shutdown', () => this.events.off('resume', onResume));
 
     const cam = this.cameras.main;
-    cam.startFollow(p, true, 0.12, 0.1, -140, 0);
-    cam.setDeadzone(80, 2000);
     cam.fadeIn(350, 0, 0, 0);
     this.layout();
+    this.followCam(true);
     onResize(this, () => this.layout());
     startMusic(this, L.music, L.amb);
   }
@@ -1085,7 +1109,7 @@ class Game extends Phaser.Scene {
   }
   spawnFlock() {
     if (!this.scene.isActive() || this.state === 'won') return;
-    const { width: W } = this.scale; const top = this.layerTop || 0;
+    const W = this.vw; const top = this.layerTop || 0;
     const dir = Math.random() < 0.5 ? 1 : -1, n = Phaser.Math.Between(3, 6);
     const y0 = top + Phaser.Math.Between(70, 220) * (this.layerScale || 1), speed = Phaser.Math.Between(55, 95), sc = Phaser.Math.FloatBetween(0.6, 1);
     for (let i = 0; i < n; i++) {
@@ -1097,11 +1121,41 @@ class Game extends Phaser.Scene {
     }
   }
 
+  // Si el equipo no alcanza ~40 fps a alta resolución, se baja la resolución de a poco (nunca bajo 1×)
+  watchFps(dt) {
+    if (this.state !== 'play' || RES() <= 1) return;
+    this.fpsT = (this.fpsT || 0) + dt; this.fpsN = (this.fpsN || 0) + 1;
+    if (this.fpsT < 3000) return;
+    const fps = this.fpsN / (this.fpsT / 1000); this.fpsT = this.fpsN = 0;
+    if (fps < 40) {
+      window.RPR_RCAP = Math.max(1, RES() - 0.25);
+      const sz = computeSize(); window.RPR_SIZE = sz; this.scale.setGameSize(sz.W, sz.H);
+    }
+  }
+  // Cámara: zoom R con origen arriba-izquierda; todo se trabaja en coordenadas lógicas (vw × vh).
+  get vw() { return view(this).W; }
+  get vh() { return view(this).H; }
+  // Seguimiento manual (equivale al follow anterior: pudú algo a la izquierda, zona muerta de 80 px, suavizado 0.12)
+  followCam(snap, dt = 16.7) {
+    const cam = this.cameras.main, R = RES(), vw = this.vw, p = this.player;
+    if (!p) return;
+    const fx = p.x + 140, mid = cam.scrollX + vw / 2;
+    let target = cam.scrollX;
+    if (snap) target = fx - vw / 2;
+    else if (fx < mid - 40) target = fx + 40 - vw / 2;
+    else if (fx > mid + 40) target = fx - 40 - vw / 2;
+    const k = snap ? 1 : 1 - Math.pow(1 - 0.12, dt / 16.7);
+    let sx = cam.scrollX + (target - cam.scrollX) * k;
+    sx = Phaser.Math.Clamp(sx, 0, Math.max(0, this.L.width - vw));
+    cam.scrollX = Math.round(sx * R) / R;
+    cam.scrollY = this.camY;
+  }
   layout() {
-    const { width: W, height: H } = this.scale;
+    const W = this.vw, H = this.vh;
+    zoomCam(this);
     this.below = H > WORLD_H ? Math.min(300, (H - WORLD_H) * 0.45) : 0;
-    const camY = WORLD_H + this.below - H;
-    this.cameras.main.setBounds(0, camY, this.L.width, H);
+    const camY = this.camY = WORLD_H + this.below - H;
+    this.cameras.main.removeBounds();
     const baseY = H - this.below;               // borde inferior de las capas de fondo (en pantalla)
     // en pantallas verticales las capas crecen para cubrir todo el alto (sin franja vacía de cielo)
     const layerH = Math.max(WORLD_H, baseY);
@@ -1114,7 +1168,7 @@ class Game extends Phaser.Scene {
     this.raysScale = this.layerScale;
     if (this.leaves) this.leaves.setPosition(0, Math.max(0, this.layerTop - 40));
     const U = this.U, m = 18 * U, cy = m + 18 * U;
-    this.hudPlate.setPosition(m - 6 * U, cy); this.hudPlate.setSize((this.hud.width + 52 * U) / (0.62 * U), 63);
+    this.hudPlate.setPosition(m - 6 * U, cy); this.hudPlate.setSize((this.hud.width + 52 * U) / (0.62 * U) * PILL, 63 * PILL);
     this.hudIcon.setPosition(m + 14 * U, cy); this.hud.setPosition(m + 30 * U, cy + 1);
     this.pauseBtn.setPosition(W - m - 18 * U, cy);
     if (this.fsBtn) this.fsBtn.setPosition(W - m - 18 * U - 50 * U, cy);
@@ -1156,7 +1210,7 @@ class Game extends Phaser.Scene {
     if (!this.touchUI) return;
     const ptrs = this.input.manager.pointers.filter(p => p.isDown);
     Object.values(this.touchUI).forEach(c => {
-      const hit = ptrs.some(p => Phaser.Math.Distance.Between(p.x, p.y, c.x, c.y) < c.r * 1.35);
+      const R = RES(), hit = ptrs.some(p => Phaser.Math.Distance.Between(p.x / R, p.y / R, c.x, c.y) < c.r * 1.35);
       if (hit !== this.touch[c.key]) {
         this.touch[c.key] = hit;
         c.disc.setFillStyle(hit ? 0x2a4f4a : 0x0b1d1f, hit ? 0.75 : 0.55);
@@ -1165,7 +1219,7 @@ class Game extends Phaser.Scene {
     });
   }
 
-  updateHud() { this.hud.setText(`${this.maquis} / ${this.maquiTotal}`); if (this.hudPlate) this.hudPlate.setSize((this.hud.width + 52 * this.U) / (0.62 * this.U), 63); }
+  updateHud() { this.hud.setText(`${this.maquis} / ${this.maquiTotal}`); if (this.hudPlate) this.hudPlate.setSize((this.hud.width + 52 * this.U) / (0.62 * this.U) * PILL, 63 * PILL); }
   collect(m) {
     if (!m.active) return;
     this.sparkle.explode(10, m.x, m.y); if (m.halo) m.halo.destroy(); m.destroy();
@@ -1214,11 +1268,13 @@ class Game extends Phaser.Scene {
   }
 
   update(time, dt) {
+    this.followCam(false, Math.min(dt, 50));
+    this.watchFps(dt);
     const cam = this.cameras.main;
     const dts = this.game.loop.delta / 1000;
     for (const l of this.layers) { l.off += l.drift * dts; l.ts.tilePositionX = (cam.scrollX * l.f + l.off) / l.ts.tileScaleX; }
     if (this.rayGroups) {
-      const mount = this.layers.find(l => l.k === this.L.rays.layer).ts, k = mount.tileScaleX, W = this.scale.width, ry = this.L.rays.y;
+      const mount = this.layers.find(l => l.k === this.L.rays.layer).ts, k = mount.tileScaleX, W = this.vw, ry = this.L.rays.y;
       this.rayGroups.forEach((g, i) => {
         let tx = (this.peaks[i] - mount.tilePositionX) % 3840; if (tx < -400) tx += 3840;
         const sx = tx * k, sy = this.layerTop + ry * k;
@@ -1298,7 +1354,8 @@ class Overlay extends Phaser.Scene {
   create(data) {
     this.data_ = data; this.btnX = null; this.card = null; this.rankUI = []; this.rankForm = null;
     const { mode } = data;
-    const { width: W, height: H } = this.scale;
+    zoomCam(this);
+    const { W, H } = view(this);
     const instant = !!data.instant, D = instant ? 0 : 1;
     const U = uiK(this);
     this.closing = false;
@@ -1358,7 +1415,7 @@ class Overlay extends Phaser.Scene {
       const res = data.result || { level: data.level, maquis: data.maquis, total: data.total, time: 0, score: 0, stars: 1 };
       buttons = [...(next ? [{ id: 'next', label: 'Siguiente nivel' }] : []), { id: 'share', label: 'Compartir puntaje' }, { id: 'restart', label: 'Repetir nivel' }, { id: 'exit', label: 'Menú principal' }];
       const nb = buttons.length, gapB = UIT.btnGap * U;
-      const infoH = 306 * U, btnsH = (nb - 1) * gapB + 22 * U;
+      const infoH = 318 * U, btnsH = (nb - 1) * gapB + 22 * U;
       const twoCol = !portrait && infoH + 30 * U + btnsH > H * 0.84;
       this.btnGap = gapB;
       let ix, yTop;
@@ -1369,7 +1426,7 @@ class Overlay extends Phaser.Scene {
         ix = cx; yTop = H / 2 - (infoH + 30 * U + btnsH) / 2;
         this.btnX = cx; this.btnY = yTop + infoH + 30 * U;
       }
-      const ts = Math.min(0.55 * U, (twoCol ? W * 0.4 : W * 0.72) / 693);
+      const ts = Math.min(0.55 * U, (twoCol ? W * 0.4 : W * 0.72) / 693) / HI;
       const title = this.add.image(ix, yTop + 40 * U, 'victoria_titulo').setScale(ts);
       // estrellas: tres maquis dorados que aparecen en secuencia
       const stars = [];
@@ -1389,14 +1446,14 @@ class Overlay extends Phaser.Scene {
       }
       const stat = `${res.maquis} / ${res.total} maquis   ·   ${fmtTime(res.time)}`;
       const icon = this.add.image(0, yTop + 148 * U, 'maqui').setScale(0.3 * U);
-      const done = this.add.text(0, yTop + 148 * U, stat, { fontFamily: FONT, fontSize: Math.round(15 * U), fontStyle: '700', color: CREAM }).setOrigin(0, 0.5).setShadow(0, 2, '#000', 6);
+      const done = this.add.text(0, yTop + 148 * U, stat, { fontFamily: FONT, fontSize: Math.round(17 * U), fontStyle: '700', color: CREAM }).setOrigin(0, 0.5).setShadow(0, 2, '#000', 6);
       const rowW = icon.displayWidth + 8 * U + done.width; icon.setX(ix - rowW / 2 + icon.displayWidth / 2); done.setX(icon.x + icon.displayWidth / 2 + 8 * U);
-      const scoreTxt = this.add.text(ix, yTop + 182 * U, '0', { fontFamily: FONT, fontSize: Math.round(26 * U), fontStyle: '800', color: GOLD }).setOrigin(0.5).setShadow(0, 2, '#000', 6);
+      const scoreTxt = this.add.text(ix, yTop + 184 * U, '0', { fontFamily: FONT, fontSize: Math.round(30 * U), fontStyle: '800', color: GOLD }).setOrigin(0.5).setShadow(0, 2, '#000', 6);
       const counter = { v: 0 };
       this.tweens.add({ targets: counter, v: res.score, duration: 1100, delay: 400 * D, ease: 'Cubic.out', onUpdate: () => scoreTxt.setText(Math.round(counter.v).toLocaleString('es-CL') + ' pts') });
       const subMsg = (res.unlocked && res.unlocked.length) ? `Desbloqueaste en Galería: ${res.unlocked.join(', ')}` : res.record ? '¡Nuevo récord personal!' : '';
-      const sub = subMsg ? this.add.text(ix, yTop + 212 * U, subMsg, { fontFamily: FONT, fontSize: Math.round(12 * U), fontStyle: '700', color: res.unlocked && res.unlocked.length ? '#ffd27a' : '#cfe0d6', align: 'center', wordWrap: { width: (twoCol ? W * 0.36 : W * 0.8) } }).setOrigin(0.5, 0.5) : null;
-      this.rankSlot = { x: ix, y: yTop + 262 * U, w: twoCol ? W * 0.4 : Math.min(W * 0.86, 520 * U) };
+      const sub = subMsg ? this.add.text(ix, yTop + 214 * U, subMsg, { fontFamily: FONT, fontSize: Math.round(14 * U), fontStyle: '700', color: res.unlocked && res.unlocked.length ? '#ffd27a' : '#cfe0d6', align: 'center', wordWrap: { width: (twoCol ? W * 0.36 : W * 0.8) } }).setOrigin(0.5, 0.5) : null;
+      this.rankSlot = { x: ix, y: yTop + 268 * U, w: twoCol ? W * 0.4 : Math.min(W * 0.86, 520 * U) };
       this.time.delayedCall(1500 * D + 50, () => this.offerRanking(res));
       // la imagen para compartir se prepara antes, así el botón comparte dentro del mismo toque
       cardFile(this, res).then(f => { this.card = f; });
@@ -1408,7 +1465,7 @@ class Overlay extends Phaser.Scene {
       this.board = this.add.image(cx, H / 2, 'defeat_frame');
       if (portrait) this.board.setDisplaySize(W * 0.96, Math.min(H * 0.62, W * 0.96 * 1.2)); else this.board.setDisplaySize(W * 0.96, H * 0.94);
       const bh = this.board.displayHeight, top = H / 2 - bh / 2;
-      const ts = Math.min(0.75 * U, W * 0.6 / 417);
+      const ts = Math.min(0.75 * U, W * 0.6 / 417) / HI;
       const title = this.add.image(cx, H / 2 - Math.min(90, bh * 0.2), 'defeat_title').setScale(ts);
       items = [title];
       buttons = [{ id: 'restart', label: 'Volver a intentar' }, { id: 'exit', label: 'Menú principal' }];
@@ -1418,10 +1475,10 @@ class Overlay extends Phaser.Scene {
     } else {
       // Cuadro de madera a escala de UI: ~360 px reales de ancho, nunca más del 88% del ancho ni 62% del alto
       const bs = Math.min(430 * U / 606, W * 0.88 / 606, H * 0.66 / 480);
-      this.board = this.add.image(cx, H / 2, 'board').setScale(bs);
+      this.board = this.add.image(cx, H / 2, 'board').setScale(bs / HI);
       const bh = this.board.displayHeight, top = this.board.y - bh / 2;
       let title;
-      if (mode === 'pause') title = this.add.image(cx, top + bh * 0.27, 'pausa_title').setScale(bs * 0.82);
+      if (mode === 'pause') title = this.add.image(cx, top + bh * 0.27, 'pausa_title').setScale(bs * 0.82 / HI);
       else title = this.add.image(cx, top + bh * 0.27, 'perdiste_titulo').setScale(bs * 0.45);
       items = [title];
       buttons = mode === 'pause'
@@ -1450,7 +1507,7 @@ class Overlay extends Phaser.Scene {
       if (id === 'sound') { toggleMute(this.scene.get('Game')); b.setLabel(this.registry.get('muted') ? 'Sonido: no' : 'Sonido: sí'); return; }
       if (id === 'share') return;
       this.close(id);
-    }, { size: UIT.btn * U * (mode === 'pause' ? Math.min(1, this.board.scale / (430 * U / 606)) : 1) });
+    }, { size: UIT.btn * U * (mode === 'pause' ? Math.min(1, this.board.scale * HI / (430 * U / 606)) : 1) });
     this.group.items.forEach(b => { if (b.id === 'sound' || b.id === 'share') b.keepOpen = true; });
     this.group.opts.immediate = id => {
       if (id !== 'share') return;
@@ -1486,7 +1543,7 @@ class Overlay extends Phaser.Scene {
   rankStatus(text, onTap) {
     this.clearRankUI();
     const U = uiK(this), { x, y } = this.rankSlot;
-    const t = this.add.text(x, y, text, { fontFamily: FONT, fontSize: Math.round(13 * U), fontStyle: '700', color: '#cfe0d6' }).setOrigin(0.5);
+    const t = this.add.text(x, y, text, { fontFamily: FONT, fontSize: Math.round(15 * U), fontStyle: '700', color: '#cfe0d6' }).setOrigin(0.5);
     if (onTap) t.setInteractive({ useHandCursor: true }).on('pointerup', onTap);
     this.rankUI = [t];
   }
@@ -1497,14 +1554,14 @@ class Overlay extends Phaser.Scene {
     const tier = rank === 1 ? 0xffd27a : rank === 2 ? 0xdfe6ea : rank === 3 ? 0xd9965f : null;
     const head = rank <= 3 ? '¡Estás en el podio!' : rank <= 10 ? '¡Entraste al top 10!' : rank <= 100 ? 'Estás en el top 100' : 'Quedaste en el ranking';
     const line = `${name} · puesto ${rank} de ${n} jugador${n === 1 ? '' : 'es'}` + (r.improved === false ? ' (tu mejor marca)' : '');
-    const bg = this.add.nineslice(x, y + 2 * U, 'pill', null, 200, 63, 48, 48, 0, 0).setTint(0x0d2a2b).setAlpha(0);
-    const t1 = this.add.text(x, y - 9 * U, head, { fontFamily: FONT, fontSize: Math.round(14 * U), fontStyle: '800', color: tier ? '#ffd27a' : GOLD }).setOrigin(0.5).setShadow(0, 2, '#000', 4);
-    const t2 = this.add.text(x, y + 11 * U, line, { fontFamily: FONT, fontSize: Math.round(12 * U), fontStyle: '700', color: CREAM }).setOrigin(0.5);
-    const link = this.add.text(x, y + 32 * U, 'Ver ranking  ›', { fontFamily: FONT, fontSize: Math.round(13 * U), fontStyle: '800', color: '#9fe3c4' }).setOrigin(0.5)
+    const bg = this.add.nineslice(x, y + 2 * U, 'pill', null, 200 * PILL, 63 * PILL, 48 * PILL, 48 * PILL, 0, 0).setTint(0x0d2a2b).setAlpha(0);
+    const t1 = this.add.text(x, y - 10 * U, head, { fontFamily: FONT, fontSize: Math.round(16 * U), fontStyle: '800', color: tier ? '#ffd27a' : GOLD }).setOrigin(0.5).setShadow(0, 2, '#000', 4);
+    const t2 = this.add.text(x, y + 12 * U, line, { fontFamily: FONT, fontSize: Math.round(14 * U), fontStyle: '700', color: CREAM }).setOrigin(0.5);
+    const link = this.add.text(x, y + 35 * U, 'Ver ranking  ›', { fontFamily: FONT, fontSize: Math.round(15 * U), fontStyle: '800', color: '#9fe3c4' }).setOrigin(0.5)
       .setInteractive({ useHandCursor: true });
     link.on('pointerover', () => link.setColor('#ffffff')).on('pointerout', () => link.setColor('#9fe3c4'))
       .on('pointerup', () => { playSfx(this, 'click', { volume: 0.5 }); this.close('ranking'); });
-    const k = 0.62 * U; bg.setScale(k); bg.setSize((Math.max(t1.width, t2.width) + 48 * U) / k, 63);
+    const k = 0.62 * U; bg.setScale(k / PILL); bg.setSize((Math.max(t1.width, t2.width) + 48 * U) / k * PILL, 63 * PILL);
     const parts = [bg, t1, t2, link];
     if (tier) {
       const m = this.add.image(x - Math.max(t1.width, t2.width) / 2 - 22 * U, y, 'maqui_gold').setScale(0.12 * U).setTint(tier);
@@ -1541,6 +1598,7 @@ class Overlay extends Phaser.Scene {
 
 // =====================================================
 const size = computeSize();
+window.RPR_SIZE = size;
 const game = window.__rpr = new Phaser.Game({
   type: Phaser.AUTO, parent: 'game', width: size.W, height: size.H, backgroundColor: '#050d0f',
   physics: { default: 'arcade', arcade: { debug: false } },
@@ -1551,6 +1609,6 @@ const game = window.__rpr = new Phaser.Game({
 let rt;
 window.addEventListener('resize', () => {
   clearTimeout(rt);
-  rt = setTimeout(() => { const s = computeSize(); if (s.W !== game.scale.gameSize.width || s.H !== game.scale.gameSize.height) game.scale.setGameSize(s.W, s.H); }, 150);
+  rt = setTimeout(() => { const s = computeSize(); window.RPR_SIZE = s; if (s.W !== game.scale.gameSize.width || s.H !== game.scale.gameSize.height) game.scale.setGameSize(s.W, s.H); }, 150);
 });
 }
