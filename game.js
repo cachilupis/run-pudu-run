@@ -21,7 +21,7 @@ function computeSize() {
 // Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
 const ASSET_V = '?v=20261201b';
 // Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
-const DEPTH_FX = /[?&]prof\b/.test(location.search);
+const DEPTH_FX = !/[?&]noprof\b/.test(location.search);
 const HI = 2;
 // La píldora de los botones es 4x: tamaños y cortes del 9-slice × PILL, escala ÷ PILL
 const PILL = 4;
@@ -840,7 +840,7 @@ class Menu extends Phaser.Scene {
   showCredits() {
     this.clearPanel(); this.view = 'credits';
     const U = this.U, x = this.colX, y0 = this.btnY - 6 * U;
-    const people = [['Vugx', 'Programación'], ['Felipe Alvarado', 'Música y sonidos'], ['Martín Pizarro', 'Arte'], ['Cakyluv', 'Arte'], ['Michael Orellana', 'Arte e ilustración']];
+    const people = [['Michael Orellana', 'Arte, ilustración y dirección'], ['Martín Pizarro', 'Arte'], ['Felipe Alvarado', 'Música y sonidos']];
     this.group = new ButtonGroup(this, [{ id: 'back', label: '‹  Créditos' }], () => this.showOptions(), this.btnOpts());
     this.group.layout(x, y0, 0); this.group.intro(0);
     const gap = 30 * U;
@@ -961,8 +961,8 @@ class Game extends Phaser.Scene {
     const arc = (x, y, n, dx = 55, h = 90) => { for (let i = 0; i < n; i++) { const t = n > 1 ? i / (n - 1) : 0.5; pts.push([x + i * dx, y - Math.sin(t * Math.PI) * h]); } };
     L.maquis(row, arc);
     pts.forEach(([x, y]) => {
-      const halo = this.add.image(x, y, 'glow').setScale(0.24).setDepth(14.5).setBlendMode('ADD').setTint(0x9b5cff).setAlpha(0.22);
-      this.tweens.add({ targets: halo, alpha: 0.42, scale: 0.28, duration: 1300 + (x % 500), yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      const halo = this.add.image(x, y, 'glow').setScale(0.3).setDepth(14.5).setBlendMode('ADD').setTint(0xa86bff).setAlpha(0.42);
+      this.tweens.add({ targets: halo, alpha: 0.7, scale: 0.36, duration: 1300 + (x % 500), yoyo: true, repeat: -1, ease: 'Sine.inOut' });
       const m = this.add.image(x, y, 'maqui').setScale(0.5).setDepth(15);
       m.halo = halo;
       this.maquiGroup.add(m); m.body.setSize(32, 32);
@@ -1089,7 +1089,7 @@ class Game extends Phaser.Scene {
     }
     // se desvanece arriba y abajo para no dejar bordes rectos
     const fade = g.createLinearGradient(0, 0, 0, H);
-    fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(0.3, 'rgba(0,0,0,0)'); fade.addColorStop(0.75, 'rgba(0,0,0,0)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
+    fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(0.06, 'rgba(0,0,0,1)'); fade.addColorStop(0.32, 'rgba(0,0,0,0)'); fade.addColorStop(0.72, 'rgba(0,0,0,0)'); fade.addColorStop(0.94, 'rgba(0,0,0,1)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
     g.globalCompositeOperation = 'destination-out'; g.fillStyle = fade; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over';
     c.refresh();
   }
@@ -1117,15 +1117,10 @@ class Game extends Phaser.Scene {
       const img = this.add.image(x, 0, k).setOrigin(0.5, 1).setScale(sc).setFlipX(flip).setScrollFactor(s, 1).setDepth(30).setTint(dark).setAlpha(a);
       img.yo = yo; img.sc0 = sc; this.fgDeep.push(img); return img;
     };
-    // árboles altos, pocos y espaciados
-    for (let x = rnd.between(900, 1500); x < L.width * s; x += rnd.between(2300, 3400)) {
-      const k = rnd.pick(['fg_0396', 'fg_0397', 'fg_0399']), sc = rnd.realInRange(0.95, 1.15);
-      if (!covers(x, 470 * sc / 2, true)) add(k, x, sc * 0.9, rnd.between(40, 90), rnd.frac() < 0.5, 0.72);
-    }
     // sombra suave en el borde inferior que une todo
     if (!this.textures.exists('ovl_bottom')) {
       const t = this.textures.createCanvas('ovl_bottom', 4, 256), g = t.getContext(), gr = g.createLinearGradient(0, 0, 0, 256);
-      gr.addColorStop(0, 'rgba(2,8,9,0)'); gr.addColorStop(1, 'rgba(2,8,9,0.6)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 256); t.refresh();
+      gr.addColorStop(0, 'rgba(2,8,9,0)'); gr.addColorStop(0.25, 'rgba(2,8,9,0)'); gr.addColorStop(1, 'rgba(2,8,9,0.6)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 256); t.refresh();
     }
     this.fgShade = this.add.image(0, 0, 'ovl_bottom').setOrigin(0, 1).setScrollFactor(0).setDepth(29);
   }
@@ -1230,7 +1225,7 @@ class Game extends Phaser.Scene {
       o.setY(camY + H + o.yo);
     });
     if (this.fgShade) {
-      this.fgShade.setPosition(0, H).setDisplaySize(W, Math.max(60, H - (GY - camY) + 40));
+      this.fgShade.setPosition(0, H + 2).setDisplaySize(W, Math.max(80, H - (GY - camY) + 60));
     }
     this.skyFill.clear();
     if (this.L.skyFill) this.skyFill.fillGradientStyle(this.L.sky[0], this.L.sky[0], this.L.sky[1], this.L.sky[1], 1).fillRect(0, 0, W, baseY);
