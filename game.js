@@ -18,6 +18,10 @@ function computeSize() {
   return { W: Math.round(L.W * R), H: Math.round(L.H * R), R, LW: L.W, LH: L.H };
 }
 // Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
+// Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
+const ASSET_V = '?v=20261201b';
+// Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
+const DEPTH_FX = /[?&]prof\b/.test(location.search);
 const HI = 2;
 // La píldora de los botones es 4x: tamaños y cortes del 9-slice × PILL, escala ÷ PILL
 const PILL = 4;
@@ -277,7 +281,7 @@ const GALLERY = [
 ];
 // fmt: 'movil' (1080×1920, vertical) o 'escritorio' (1920×1080, horizontal)
 function downloadArt(item, fmt) {
-  const file = `assets/descargas/${item.id}_${fmt === 'movil' ? '1080x1920' : '1920x1080'}.jpg`;
+  const file = `assets/descargas/${item.id}_${fmt === 'movil' ? '1080x1920' : '1920x1080'}.jpg${ASSET_V}`;
   const a = document.createElement('a');
   a.href = file; a.download = `run-pudu-run_${item.id}_${fmt === 'movil' ? 'celular' : 'escritorio'}.jpg`;
   document.body.appendChild(a); a.click(); a.remove();
@@ -444,19 +448,19 @@ class Preload extends Phaser.Scene {
     this.add.rectangle(W / 2, H / 2, 324, 8).setStrokeStyle(1, 0x2f5a52);
     this.add.text(W / 2, H / 2 - 30, 'Cargando el bosque…', { fontFamily: FONT, fontSize: 18, color: '#9fc7b8' }).setOrigin(0.5);
     this.load.on('progress', p => bar.width = 320 * p);
-    const A = 'assets/';
+    const A = 'assets/', V = ASSET_V;
     ['w1_far','w1_mount','w1_trees','w1_near','b2_clouds','b2_mount','b2_cliff','b2_trunk','b2_tree','w2_far','w2_mid','w2_rays','w2_near','w2_front','cover_art','victory_frame','victoria_titulo','logo','board','pausa_title','defeat_title']
-      .forEach(k => this.load.image(k, A + k + '.webp'));
+      .forEach(k => this.load.image(k, A + k + '.webp' + V));
     ['g_mid','g_edgeL','g_edgeR','g_mid_ext','g_edgeL_ext','g_edgeR_ext','pillar','pillar_ext','island','block_a','block_b','block_c',
      'stump','fern','bush_big','bush_s','tuft_a','tuft_b','tuft_c','spikes_a','spikes_b','spike_c','spike_d',
      'pill','maqui','defeat_frame','rays_a','rays_b',
      'cover_shadow','maqui_gold','fg_fern','fg_bush','fg_0396','fg_0399','fg_0397','soft_bush','soft_fern',
      'fol_0396','fol_0397','fol_0398','fol_0399','fol_0400','fol_0401']
-      .forEach(k => this.load.image(k, A + k + '.png'));
-    ['card_L0', 'card_L1', 'card_L2'].forEach(k => this.load.image(k, A + k + '.jpg'));
-    GALLERY.forEach(g => this.load.image('thumb_' + g.id, A + 'descargas/thumb_' + g.id + '.webp'));
-    this.load.spritesheet('pudu', A + 'pudu_run.png', { frameWidth: 177, frameHeight: 208 });
-    ['music','music2','music3','final','jump3','step2','step3','death2','river','birds','amb1','amb3','jump1','jump2','death','step','click','bell'].forEach(k => this.load.audio(k, A + k + '.mp3'));
+      .forEach(k => this.load.image(k, A + k + '.png' + V));
+    ['card_L0', 'card_L1', 'card_L2'].forEach(k => this.load.image(k, A + k + '.jpg' + V));
+    GALLERY.forEach(g => this.load.image('thumb_' + g.id, A + 'descargas/thumb_' + g.id + '.webp' + V));
+    this.load.spritesheet('pudu', A + 'pudu_run.png' + V, { frameWidth: 177, frameHeight: 208 });
+    ['music','music2','music3','final','jump3','step2','step3','death2','river','birds','amb1','amb3','jump1','jump2','death','step','click','bell'].forEach(k => this.load.audio(k, A + k + '.mp3' + V));
   }
   create() {
     const mk = (key, frames, rate, repeat) => this.anims.create({ key, frames: this.anims.generateFrameNumbers('pudu', { frames }), frameRate: rate, repeat });
@@ -880,6 +884,7 @@ class Game extends Phaser.Scene {
     this.veil = this.add.rectangle(0, 0, 10, 10, L.mood === 'night' ? 0x0a0c24 : 0x06171a, L.mood === 'night' ? 0.18 : 0.24)
       .setOrigin(0).setScrollFactor(0).setDepth(9);
     this.makeAmbient();
+    this.fogs = []; this.fgDeep = [];
 
     // ---- Mundo ----
     this.solids = this.physics.add.staticGroup();
@@ -989,6 +994,7 @@ class Game extends Phaser.Scene {
     this.physics.add.overlap(p, this.maquiGroup, (pl, m) => this.collect(m));
     this.physics.add.overlap(p, this.goal, () => this.win());
 
+    if (DEPTH_FX) this.makeDepth();
     // Primer plano: plantas oscuras que pasan delante (profundidad)
     // Primer plano: helechos y arbustos desenfocados (sin bordes rectos). Se evita que tapen espinas:
     // un objeto con scrollFactor 1.3 se ve sobre la espina cuando x ≈ hx + 0.3·(hx − 640).
@@ -1066,6 +1072,62 @@ class Game extends Phaser.Scene {
       }
       x += rnd.between(60, 190);
     }
+  }
+
+  // Textura de neblina: manchas suaves repetibles en horizontal (se genera una vez)
+  fogTexture() {
+    if (this.textures.exists('fog')) return;
+    const W = 1024, H = 256, c = this.textures.createCanvas('fog', W, H), g = c.getContext();
+    const rnd = new Phaser.Math.RandomDataGenerator(['niebla']);
+    for (let i = 0; i < 70; i++) {
+      const x = rnd.between(0, W), y = rnd.realInRange(H * 0.35, H * 0.8), r = rnd.realInRange(60, 170), a = rnd.realInRange(0.05, 0.14);
+      for (const dx of [-W, 0, W]) {
+        const gr = g.createRadialGradient(x + dx, y, 0, x + dx, y, r);
+        gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = gr; g.beginPath(); g.ellipse(x + dx, y, r * 1.8, r * 0.55, 0, 0, Math.PI * 2); g.fill();
+      }
+    }
+    // se desvanece arriba y abajo para no dejar bordes rectos
+    const fade = g.createLinearGradient(0, 0, 0, H);
+    fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(0.3, 'rgba(0,0,0,0)'); fade.addColorStop(0.75, 'rgba(0,0,0,0)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
+    g.globalCompositeOperation = 'destination-out'; g.fillStyle = fade; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over';
+    c.refresh();
+  }
+  // Profundidad: neblina entre capas del fondo + vegetación oscura y desenfocada en primer plano
+  makeDepth() {
+    const L = this.L, night = L.mood === 'night';
+    this.fogTexture();
+    const col = night ? 0x8d93d6 : L.tint ? 0xb6b9e0 : 0xcfe4df;
+    // [profundidad, factor de parallax, deriva, alto relativo, posición vertical (0 arriba – 1 abajo), alfa]
+    [[2.5, 0.06, 4, 0.5, 0.52, 0.75], [3.5, 0.14, 7, 0.45, 0.64, 0.65], [4.5, 0.24, 10, 0.42, 0.74, 0.55]]
+      .forEach(([d, f, drift, h, y, a]) => {
+        const ts = this.add.tileSprite(0, 0, 10, 10, 'fog').setOrigin(0, 0.5).setScrollFactor(0).setDepth(d).setTint(col).setAlpha(night ? a * 0.8 : a);
+        this.fogs.push({ ts, f, drift, h, y, off: Math.random() * 1000 });
+      });
+    // Primer plano: siluetas desenfocadas (ya vienen difuminadas) que pasan más rápido que el juego.
+    // Nunca sobre las espinas: se calcula dónde se verá cada pieza cuando la espina esté en pantalla.
+    const s = 1.35, rnd = new Phaser.Math.RandomDataGenerator([L.name + 'fg']);
+    // posición en pantalla equivalente: un objeto con parallax s está sobre hx cuando x ≈ hx + (s−1)(hx − 640)
+    const at = hx => hx + (s - 1) * (hx - 640);
+    const maquiX = (this.maquiGroup ? this.maquiGroup.getChildren() : []).map(m => m.x);
+    const covers = (x, half, tall) => L.spikes.some(([, hx]) => Math.abs(x - at(hx)) < half + 160) || Math.abs(x - at(L.goal)) < half + 260
+      || (tall && maquiX.some(mx => Math.abs(x - at(mx)) < half + 40));
+    const dark = night ? 0x141634 : 0x0c1a1b;
+    const add = (k, x, sc, yo, flip, a) => {
+      const img = this.add.image(x, 0, k).setOrigin(0.5, 1).setScale(sc).setFlipX(flip).setScrollFactor(s, 1).setDepth(30).setTint(dark).setAlpha(a);
+      img.yo = yo; img.sc0 = sc; this.fgDeep.push(img); return img;
+    };
+    // árboles altos, pocos y espaciados
+    for (let x = rnd.between(900, 1500); x < L.width * s; x += rnd.between(2300, 3400)) {
+      const k = rnd.pick(['fg_0396', 'fg_0397', 'fg_0399']), sc = rnd.realInRange(0.95, 1.15);
+      if (!covers(x, 470 * sc / 2, true)) add(k, x, sc * 0.9, rnd.between(40, 90), rnd.frac() < 0.5, 0.72);
+    }
+    // sombra suave en el borde inferior que une todo
+    if (!this.textures.exists('ovl_bottom')) {
+      const t = this.textures.createCanvas('ovl_bottom', 4, 256), g = t.getContext(), gr = g.createLinearGradient(0, 0, 0, 256);
+      gr.addColorStop(0, 'rgba(2,8,9,0)'); gr.addColorStop(1, 'rgba(2,8,9,0.6)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 256); t.refresh();
+    }
+    this.fgShade = this.add.image(0, 0, 'ovl_bottom').setOrigin(0, 1).setScrollFactor(0).setDepth(29);
   }
 
   // ---- Ambiente: luz entre montañas, aves, hojas / luciérnagas, rayos ----
@@ -1161,6 +1223,15 @@ class Game extends Phaser.Scene {
     const layerH = Math.max(WORLD_H, baseY);
     this.layerTop = baseY - layerH; this.layerScale = layerH / WORLD_H;
     this.layers.forEach(l => { l.ts.setPosition(0, baseY).setSize(W, layerH); l.ts.tileScaleX = l.ts.tileScaleY = layerH / 540; });
+    (this.fogs || []).forEach(f => { const h = layerH * f.h; f.ts.setPosition(0, this.layerTop + layerH * f.y).setSize(W, h); f.ts.tileScaleX = f.ts.tileScaleY = h / 256; });
+    // los matorrales bajos nunca suben más allá de la línea del suelo (no tapan por dónde se corre)
+    // el follaje bajo asoma solo hasta poco más abajo de la línea del suelo (no tapa por dónde se corre)
+    (this.fgDeep || []).forEach(o => {
+      o.setY(camY + H + o.yo);
+    });
+    if (this.fgShade) {
+      this.fgShade.setPosition(0, H).setDisplaySize(W, Math.max(60, H - (GY - camY) + 40));
+    }
     this.skyFill.clear();
     if (this.L.skyFill) this.skyFill.fillGradientStyle(this.L.sky[0], this.L.sky[0], this.L.sky[1], this.L.sky[1], 1).fillRect(0, 0, W, baseY);
     this.skyFill.fillStyle(0x020606, 1).fillRect(0, baseY - 2, W, H);
@@ -1273,6 +1344,7 @@ class Game extends Phaser.Scene {
     const cam = this.cameras.main;
     const dts = this.game.loop.delta / 1000;
     for (const l of this.layers) { l.off += l.drift * dts; l.ts.tilePositionX = (cam.scrollX * l.f + l.off) / l.ts.tileScaleX; }
+    for (const f of this.fogs || []) { f.off += f.drift * dts; f.ts.tilePositionX = (cam.scrollX * f.f + f.off) / f.ts.tileScaleX; }
     if (this.rayGroups) {
       const mount = this.layers.find(l => l.k === this.L.rays.layer).ts, k = mount.tileScaleX, W = this.vw, ry = this.L.rays.y;
       this.rayGroups.forEach((g, i) => {
