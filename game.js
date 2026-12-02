@@ -19,7 +19,7 @@ function computeSize() {
 }
 // Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
 // Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
-const ASSET_V = '?v=20261201b';
+const ASSET_V = '?v=20261202a';
 // Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
 const DEPTH_FX = !/[?&]noprof\b/.test(location.search);
 const HI = 2;
@@ -48,7 +48,7 @@ const ANIM = { run: [0,1,2,3,4,5,6,7,8,9,10], idle: [6], jump: [8], fall: [10] }
 // ---------- Niveles ----------
 const LEVELS = [
   {
-    name: 'Nivel 1 · Bosque', music: 'music', amb: 'birds', mood: 'day', width: 7400, sky: [0x5d93a9, 0x73adc5],
+    name: 'Nivel 1 · Bosque', music: 'm_main', amb: 'birds', mood: 'day', width: 7400, sky: [0x5d93a9, 0x73adc5],
     bg: [['w1_far', 0.02], ['b2_clouds', 0.04, 7], ['w1_mount', 0.12], ['w1_trees', 0.3], ['w1_near', 0.55]],
     rays: { layer: 'w1_mount', peaks: [940, 2900], y: 190, flips: [false, true], boost: 1.7 },
     ground: [[0,1450],[1700,2750],[3020,3560],[4000,5050],[5420,7400]],
@@ -71,7 +71,7 @@ const LEVELS = [
     },
   },
   {
-    name: 'Nivel 2 · Cordillera', music: 'music3', amb: 'amb3', mood: 'day', width: 7800, sky: [0x5f9cb6, 0x73adc5], skyFill: true,
+    name: 'Nivel 2 · Cordillera', music: 'm_tiempo', amb: 'amb3', mood: 'day', width: 7800, sky: [0x5f9cb6, 0x73adc5], skyFill: true,
     bg: [['b2_clouds', 0.03, 9], ['b2_mount', 0.08], ['b2_cliff', 0.18], ['b2_trunk', 0.3], ['b2_tree', 0.5]],
     rays: { layer: 'b2_mount', peaks: [830, 3010], y: 300, flips: [false, true], boost: 1.25 },
     ground: [[0,1200],[1500,2400],[2800,3300],[3900,4800],[5200,5900],[6400,7800]],
@@ -94,7 +94,7 @@ const LEVELS = [
     },
   },
   {
-    name: 'Nivel 3 · Bosque nocturno', music: 'music2', amb: 'amb1', mood: 'night', width: 8200, sky: [0x2b2f63, 0x3d4380],
+    name: 'Nivel 3 · Bosque nocturno', music: 'm_main', amb: 'amb1', mood: 'night', width: 8200, sky: [0x2b2f63, 0x3d4380],
     tint: 0xa3a6e6, playerTint: 0xd6d6ff,
     bg: [['w2_far', 0.03], ['w2_mid', 0.1], ['w2_rays', 0.1], ['w2_near', 0.22], ['w2_front', 0.4]],
     ground: [[0,1300],[1650,2300],[2900,3500],[4300,5000],[5600,6300],[6900,8200]],
@@ -116,7 +116,34 @@ const LEVELS = [
       row(3880, 150, 3, 45); row(5400, 190, 3, 45);
     },
   },
+  {
+    // En vista previa (?lluvia): orilla del lago bajo la lluvia, tono frío, neblina densa y música "Orilla"
+    name: 'Nivel 4 · Orilla', preview: true, card: 0, music: 'm_orilla', amb: 'amb_rain', mood: 'rain', width: 7800, sky: [0x5a7180, 0x7d929d], skyFill: true,
+    tint: 0xbfcad6, bgTint: 0xaebdca, playerTint: 0xe6edf5,
+    bg: [['w1_far', 0.02], ['b2_clouds', 0.05, 14], ['w1_mount', 0.12], ['w1_trees', 0.3], ['w1_near', 0.55]],
+    ground: [[0,1300],[1650,2500],[2900,3500],[4100,4900],[5300,6000],[6500,7800]],
+    islands: [[2180,440]],
+    blocks: [['c',3905,410]],
+    movers: [[1475,430,100,0,3200],[5100,420,0,80,3000]],
+    crumbles: [['a',2700,410],['b',6360,390]],
+    pillars: [[3680,470],[6150,460]],
+    stumps: [[0.8,800],[1.0,2330],[0.9,4680],[1.1,7000]],
+    spikes: [['spikes_a',480],['spike_c',1980],['spikes_b',3060],['spikes_a',4440],['spike_d',5650],['spikes_b',7300]],
+    decor: [['fern',220],['bush_big',1050],['bush_s',1760],['fern',2350],['bush_s',3050],['fern',4250],['bush_big',5450],['fern',6650],['bush_s',7450]],
+    front: [[700,'fern'],[2950,'bush_big'],[4700,'fern'],[6900,'bush_big']],
+    goal: 7580,
+    maquis: (row, arc) => {
+      row(150, GY-60, 3); arc(420, GY-180, 3, 55, 60); arc(1400, 370, 4, 55, 40); arc(1925, GY-180, 3, 55, 60);
+      row(2110, 380, 3, 50); arc(2640, 330, 3, 45, 20); arc(3005, GY-180, 3, 55, 60); arc(3660, 400, 2, 50, 10);
+      arc(3870, 300, 3, 45, 20); row(4150, GY-60, 3); arc(4600, GY-200, 3, 55, 60); arc(5050, 320, 4, 55, 30);
+      arc(5590, GY-180, 3, 55, 60); arc(6110, 390, 2, 50, 10); arc(6300, 310, 3, 45, 20); row(6650, GY-60, 3);
+      arc(7240, GY-180, 3, 55, 60); row(3860, 170, 3, 45);
+    },
+  },
 ];
+const PREVIEW = /[?&]lluvia\b/.test(location.search);
+const PLAY = LEVELS.filter(l => !l.preview || PREVIEW).length;   // niveles visibles en el menú
+const PUB = LEVELS.filter(l => !l.preview).length;               // niveles con ranking/estrellas oficiales
 
 // ---------- Utilidades ----------
 function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
@@ -127,13 +154,27 @@ function fadeIn(scene, snd, to, ms, delay = 0) {
   snd.setVolume(0); snd.play();
   scene.tweens.add({ targets: snd, volume: to, duration: ms, delay, ease: 'Sine.inOut' });
 }
+// Música de Martín Pizarro. Se carga al necesitarla (no retrasa el inicio) y cada tema tiene su volumen.
+const MUSIC_VOL = { m_main: 0.36, m_tiempo: 0.42, m_orilla: 0.46 };
+function loadAudio(scene, keys, done) {
+  const miss = keys.filter(k => k && !scene.cache.audio.exists(k));
+  if (!miss.length) return done();
+  miss.forEach(k => scene.load.audio(k, 'assets/' + k + '.mp3' + ASSET_V));
+  scene.load.once('complete', () => { if (scene.sys && scene.sys.isActive()) done(); });
+  if (!scene.load.isLoading()) scene.load.start();
+}
 function startMusic(scene, key, amb = 'birds', fade = 5000) {
+  if ((key && !scene.cache.audio.exists(key)) || !scene.cache.audio.exists(amb)) {
+    scene.registry.set('pendingMusic', key);
+    return loadAudio(scene, [key, amb], () => { if (scene.registry.get('pendingMusic') === key) startMusic(scene, key, amb, fade); });
+  }
+  scene.registry.set('pendingMusic', key);
   const play = () => {
     if (scene.registry.get('muted')) return;
     const curA = scene.registry.get('ambKey');
     if (curA !== amb || !scene.sound.get(amb)) {
       if (curA) scene.sound.removeByKey(curA);
-      fadeIn(scene, scene.sound.add(amb, { loop: true }), ({ birds: 0.3, amb3: 0.28, amb1: 0.35, river: 0.16 })[amb] || 0.25, 1500);
+      fadeIn(scene, scene.sound.add(amb, { loop: true }), ({ birds: 0.3, amb3: 0.28, amb1: 0.35, river: 0.16, amb_rain: 0.42 })[amb] || 0.25, 1500);
       scene.registry.set('ambKey', amb);
     }
     const cur = scene.registry.get('musicKey');
@@ -143,7 +184,7 @@ function startMusic(scene, key, amb = 'birds', fade = 5000) {
     }
     if (cur !== key || !scene.sound.get(key)) {
       if (cur) { const old = scene.sound.get(cur); if (old) scene.tweens.add({ targets: old, volume: 0, duration: 600, onComplete: () => scene.sound.removeByKey(cur) }); }
-      fadeIn(scene, scene.sound.add(key, { loop: true }), 0.42, fade, fade > 1000 ? 1200 : 0);
+      fadeIn(scene, scene.sound.add(key, { loop: true }), MUSIC_VOL[key] || 0.4, fade, fade > 1000 ? 1200 : 0);
       scene.registry.set('musicKey', key);
     }
   };
@@ -153,7 +194,7 @@ function toggleMute(scene) {
   const m = !scene.registry.get('muted');
   scene.registry.set('muted', m); store('rpr-muted', m ? '1' : '0');
   if (m) { scene.sound.stopAll(); scene.sound.removeAll(); scene.registry.set('musicKey', null); scene.registry.set('ambKey', null); }
-  else startMusic(scene, scene.registry.has('wantMusic') ? scene.registry.get('wantMusic') : 'music', scene.registry.get('wantAmb') || 'birds');
+  else startMusic(scene, scene.registry.has('wantMusic') ? scene.registry.get('wantMusic') : 'm_main', scene.registry.get('wantAmb') || 'birds');
   return m;
 }
 // Escala de UI: 1 unidad ≈ 1 px CSS real. En celular vertical el lienzo lógico (720 px de ancho)
@@ -270,12 +311,14 @@ function nameForm(scene, x, y, { label = 'Tu nombre para el ranking', onSave, on
 // Cada nivel tiene dos "pistas" de ranking y estrellas: normal (0-2) y difícil (3-5).
 // Difícil: sin doble salto, plataformas más rápidas y bloques que caen antes.
 const HARD = () => store('rpr-hard') === '1';
-const slotOf = (level, hard) => level + (hard ? LEVELS.length : 0);
-const slotName = slot => LEVELS[slot % LEVELS.length].name + (slot >= LEVELS.length ? ' · Difícil' : '');
-const MAX_STARS = () => LEVELS.length * 3 * 2;
+// Ranuras: niveles 1-3 → 0-2 normal y 3-5 difícil (como siempre); del nivel 4 en adelante → 6+2·(n-3) (+1 difícil)
+const slotOf = (level, hard) => level < 3 ? level + (hard ? 3 : 0) : 6 + (level - 3) * 2 + (hard ? 1 : 0);
+const slotLevel = slot => slot < 6 ? [slot % 3, slot >= 3] : [3 + ((slot - 6) >> 1), (slot - 6) % 2 === 1];
+const slotName = slot => { const [l, h] = slotLevel(slot); return LEVELS[l].name + (h ? ' · Difícil' : ''); };
+const MAX_STARS = () => PUB * 3 * 2;
 // ---------- Estrellas (maquis dorados) por nivel ----------
 // ★ terminar · ★ al menos 85% de los maquis · ★ bajo el tiempo objetivo
-const STAR_T = [33, 36, 39];
+const STAR_T = [33, 36, 39, 38];
 const STAR_PCT = 0.85;
 function starsFor(r) { return 1 + (r.maquis >= Math.ceil(r.total * STAR_PCT) ? 1 : 0) + (r.time <= STAR_T[r.level] + (r.hard ? 4 : 0) ? 1 : 0); }
 const Stars = {
@@ -305,7 +348,7 @@ const SITE = 'run-pudu-run.vercel.app';
 function makeCard(scene, r) {
   const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1350;
   const c = cv.getContext('2d'), img = k => scene.textures.get(k).getSourceImage();
-  c.drawImage(img('card_L' + r.level), 0, 0);
+  c.drawImage(img('card_L' + (LEVELS[r.level].card ?? r.level)), 0, 0);
   const x = 72, sh = (b = 10) => { c.shadowColor = 'rgba(0,0,0,0.75)'; c.shadowBlur = b; c.shadowOffsetY = 3; };
   c.textBaseline = 'alphabetic'; sh();
   c.fillStyle = CREAM; c.font = `700 46px ${FONT}`; c.fillText(slotName(r.slot ?? r.level), x, 520);
@@ -449,6 +492,10 @@ function makeTextures(scene) {
   gr.beginPath(); gr.moveTo(2, 4); gr.lineTo(10, 11); gr.lineTo(16, 7); gr.lineTo(22, 11); gr.lineTo(30, 4); gr.strokePath();
   gr.generateTexture('bird1', 32, 16); gr.clear();
   gr.fillStyle(0x7fae6a, 1).fillEllipse(6, 3, 12, 5); gr.generateTexture('leaf', 12, 6);
+  // gota de lluvia: trazo vertical que se desvanece hacia arriba
+  const dr = tx.createCanvas('drop', 4, 56), dc = dr.getContext(), dg = dc.createLinearGradient(0, 0, 0, 56);
+  dg.addColorStop(0, 'rgba(220,234,242,0)'); dg.addColorStop(0.7, 'rgba(220,234,242,0.55)'); dg.addColorStop(1, 'rgba(236,244,248,0.9)');
+  dc.fillStyle = dg; dc.fillRect(1, 0, 2, 56); dr.refresh();
   gr.destroy();
 }
 
@@ -474,7 +521,7 @@ class Preload extends Phaser.Scene {
     ['card_L0', 'card_L1', 'card_L2'].forEach(k => this.load.image(k, A + k + '.jpg' + V));
     GALLERY.forEach(g => this.load.image('thumb_' + g.id, A + 'descargas/thumb_' + g.id + '.webp' + V));
     this.load.spritesheet('pudu', A + 'pudu_run.png' + V, { frameWidth: 177, frameHeight: 208 });
-    ['music','music2','music3','final','jump3','step2','step3','death2','river','birds','amb1','amb3','jump1','jump2','death','step','click','bell'].forEach(k => this.load.audio(k, A + k + '.mp3' + V));
+    ['m_win','jump3','step2','step3','death2','river','birds','amb1','amb3','jump1','jump2','death','step','click','bell'].forEach(k => this.load.audio(k, A + k + '.mp3' + V));
   }
   create() {
     const mk = (key, frames, rate, repeat) => this.anims.create({ key, frames: this.anims.generateFrameNumbers('pudu', { frames }), frameRate: rate, repeat });
@@ -496,7 +543,7 @@ class Menu extends Phaser.Scene {
     const { W, H } = view(this);
     const portrait = H > W;
     const U = this.U = uiK(this);
-    this.registry.set('wantMusic', null); this.registry.set('wantAmb', 'birds');
+    this.registry.set('wantMusic', 'm_main'); this.registry.set('wantAmb', 'birds');
     if (!data.instant) this.cameras.main.fadeIn(450, 0, 0, 0);
     // Fondo oscuro con degradado y halo detrás de la ilustración
     const artX = portrait ? W / 2 : W * 0.68;
@@ -597,8 +644,8 @@ class Menu extends Phaser.Scene {
     this.panel = [];
     if (IS_TOUCH() && !STANDALONE()) makeFsButton(this, U).setPosition(W - 18 * U - 18 * U, 18 * U + 18 * U);
     if (data.view === 'ranking') this.showRanking(data.level || 0); else this.showMain(data.instant ? 0 : 450);
-    // Menú contemplativo: solo aves del bosque, sin batería ni bajo
-    startMusic(this, null, 'birds');
+    // Menú: tema principal de Martín (entra suave sobre las aves)
+    startMusic(this, 'm_main', 'birds', 3500);
     onResize(this, () => this.scene.restart({ instant: true, view: this.view === 'ranking' ? 'ranking' : null, level: this.rankLevel }));
   }
   // ---- Navegación del menú: principal / niveles / opciones / créditos ----
@@ -630,24 +677,43 @@ class Menu extends Phaser.Scene {
   showLevels() {
     this.clearPanel(); this.view = 'levels';
     if (this.hint) this.hint.setVisible(false);
-    const hard = HARD(), n = LEVELS.length;
+    const hard = HARD(), n = PLAY, U = this.U;
+    // Arriba, un selector de dos opciones siempre visible: Normal | Difícil (la activa va rellena)
     this.group = new ButtonGroup(this, [
-      ...LEVELS.map((l, i) => ({ id: 'L' + i, label: l.name })),
-      { id: 'mode', label: hard ? 'Modo: Difícil' : 'Modo: Normal' },
+      { id: 'mode', label: 'Normal         Difícil' },
+      ...LEVELS.slice(0, PLAY).map((l, i) => ({ id: 'L' + i, label: l.name })),
       { id: 'back', label: 'Volver' },
     ], id => {
       if (id === 'back') this.showMain();
-      else if (id === 'mode') { store('rpr-hard', hard ? '0' : '1'); this.showLevels(); }
+      else if (id === 'mode') { store('rpr-hard', hard ? '0' : '1'); this.showLevels(); this.group.select(0, true); }
       else this.startLevel(+id.slice(1));
     }, { ...this.btnOpts(), immediate: id => { if (id.startsWith('L')) autoFullscreen(this); } });
-    this.group.items.forEach(b => { if (b.id === 'mode') b.keepOpen = true; });
+    const mb = this.group.items[0]; mb.keepOpen = true;
+    {
+      const w = Math.max(250 * U, mb.pill.width / PILL * mb.k * 0.92), h = 40 * U, r = h / 2, fs = Math.round(UIT.btn * U * 0.9);
+      const g = this.add.graphics();
+      g.fillStyle(0x041012, 0.72).fillRoundedRect(-w / 2, -h / 2, w, h, r);
+      g.fillStyle(hard ? 0xa8442a : 0x2f7a62, 0.95).fillRoundedRect(hard ? 3 * U : -w / 2 + 3 * U, -h / 2 + 3 * U, w / 2 - 6 * U, h - 6 * U, r - 3 * U);
+      g.lineStyle(1.6 * U, 0xc9a46c, 0.9).strokeRoundedRect(-w / 2, -h / 2, w, h, r);
+      const lab = (t, on, dx) => this.add.text(0, 0, t, { fontFamily: FONT, fontSize: fs, fontStyle: '700', color: on ? '#ffffff' : '#8fa79f' })
+        .setOrigin(0.5).setShadow(0, 2, '#000', on ? 4 : 0);
+      const tN = lab('Normal', !hard), tD = lab('Difícil', hard);
+      const extra = [[g, 0, 0], [tN, -w / 4, 0], [tD, w / 4, 0]];
+      mb.txt.setVisible(false); mb.pill.setVisible(false);
+      mb.zone.setSize(w, Math.max(mb.minH, h));
+      mb.parts.push(...extra.map(e => e[0]));
+      const sp = mb.setPos.bind(mb);
+      mb.setPos = (x, y) => { sp(x, y); extra.forEach(([o, dx, dy]) => o.setPosition(x + dx, y + dy)); return mb; };
+      const od = mb.destroy.bind(mb); mb.destroy = () => { od(); extra.forEach(e => e[0].destroy()); };
+      mb.hover = on => g.setAlpha(on ? 1 : 0.9);
+    }
     this.place(this.group);
-    if (hard) this.group.items[n].txt.setColor('#ff9b7a');
     // estrellas ganadas por nivel (maquis dorados) a la derecha de cada nivel, en el modo elegido
-    const U = this.U, st = Stars.all();
+    const st = Stars.all();
     this.group.items.forEach((b, i) => {
-      if (i >= n) return;
-      const x0 = b.x + b.pill.width / PILL * b.k / 2 + 4 * U, got = st[slotOf(i, hard)] || 0;
+      if (!b.id.startsWith('L')) return;
+      const li = +b.id.slice(1);
+      const x0 = b.x + b.pill.width / PILL * b.k / 2 + 4 * U, got = st[slotOf(li, hard)] || 0;
       for (let j = 0; j < 3; j++) {
         const on = j < got;
         const m = this.add.image(x0 + j * 19 * U, b.y, 'maqui_gold').setScale(0.085 * U).setAlpha(0);
@@ -713,7 +779,7 @@ class Menu extends Phaser.Scene {
     this.clearPanel(); this.view = 'ranking'; this.rankLevel = level; this.showLogo(false);
     if (this.hint) this.hint.setVisible(false);
     track('ranking_view', { level });
-    const U = this.U, { W, H } = view(this), n = LEVELS.length * 2;
+    const U = this.U, { W, H } = view(this), n = PUB * 2;
     const cx = this.portrait ? W / 2 : this.colX;
     const PW = this.portrait ? W * 0.92 : Math.min(W * 0.5, 640 * U);
     const top0 = this.portrait ? Math.max(H * 0.2, H - Math.min(H * 0.74, 1000 * U) - 16 * U) : H * 0.04;
@@ -861,7 +927,7 @@ class Menu extends Phaser.Scene {
   showCredits() {
     this.clearPanel(); this.view = 'credits';
     const U = this.U, x = this.colX, y0 = this.btnY - 6 * U;
-    const people = [['Michael Orellana', 'Arte, ilustración y dirección'], ['Martín Pizarro', 'Arte'], ['Felipe Alvarado', 'Música y sonidos']];
+    const people = [['Michael Orellana', 'Arte, ilustración y dirección'], ['Martín Pizarro', 'Arte y música'], ['Felipe Alvarado', 'Efectos de sonido']];
     this.group = new ButtonGroup(this, [{ id: 'back', label: '‹  Créditos' }], () => this.showOptions(), this.btnOpts());
     this.group.layout(x, y0, 0); this.group.intro(0);
     const gap = 30 * U;
@@ -905,7 +971,8 @@ class Game extends Phaser.Scene {
       return { ts, f, k, drift: drift || 0, off: 0 };
     });
     this.raysDepth = this.layers.findIndex(l => L.rays && l.k === L.rays.layer) + 0.6;
-    this.veil = this.add.rectangle(0, 0, 10, 10, L.mood === 'night' ? 0x0a0c24 : 0x06171a, L.mood === 'night' ? 0.18 : 0.24)
+    if (L.bgTint) this.layers.forEach(l => l.ts.setTint(L.bgTint));
+    this.veil = this.add.rectangle(0, 0, 10, 10, ({ night: 0x0a0c24, rain: 0x0c1c29 })[L.mood] || 0x06171a, ({ night: 0.18, rain: 0.3 })[L.mood] || 0.24)
       .setOrigin(0).setScrollFactor(0).setDepth(9);
     this.makeAmbient();
     this.fogs = []; this.fgDeep = [];
@@ -983,7 +1050,7 @@ class Game extends Phaser.Scene {
     // Bloques que se desmoronan: tiemblan al pisarlos, caen y reaparecen
     this.crumbles = this.physics.add.staticGroup();
     (L.crumbles || []).forEach(([k, x, y]) => {
-      const img = tint(this.add.image(x, y, 'block_' + k).setOrigin(0.5, 0).setDepth(14)).setTint(L.tint ? 0xb9a7c9 : 0xe0c9a6);
+      const img = tint(this.add.image(x, y, 'block_' + k).setOrigin(0.5, 0).setDepth(14)).setTint(L.tint ? (L.mood === 'rain' ? 0xbcc6ce : 0xb9a7c9) : 0xe0c9a6);
       const r = body(this.crumbles, x - 52, y + 8, 104, 18);
       const c = r.body.checkCollision; c.down = c.left = c.right = false;
       r.crumb = { img, x, y, state: 'idle' };
@@ -1005,7 +1072,7 @@ class Game extends Phaser.Scene {
     this.spikesAll = spikes;
     spikes.forEach(([k, x]) => {
       const img = this.add.image(x, GY + 6, k).setOrigin(0.5, 1).setScale(1.1).setDepth(13);
-      if (L.tint) img.setTint(0xc9a9d8);
+      if (L.tint) img.setTint(L.mood === 'rain' ? 0xc3cdd6 : 0xc9a9d8);
       const w = img.displayWidth * 0.6, h = img.displayHeight * 0.55;
       body(this.hazards, x - w / 2, img.y - img.displayHeight + 4, w, h);
     });
@@ -1056,7 +1123,7 @@ class Game extends Phaser.Scene {
     // Primer plano: plantas oscuras que pasan delante (profundidad)
     // Primer plano: helechos y arbustos desenfocados (sin bordes rectos). Se evita que tapen espinas:
     // un objeto con scrollFactor 1.3 se ve sobre la espina cuando x ≈ hx + 0.3·(hx − 640).
-    const fgTint = L.mood === 'day' ? 0xffffff : 0x9a90d8;
+    const fgTint = L.mood === 'day' ? 0xffffff : L.mood === 'rain' ? 0xaebccb : 0x9a90d8;
     const covers = x => (this.spikesAll || L.spikes).some(([, hx]) => Math.abs(x - hx - 0.3 * (hx - 640)) < 360);
     this.front = [];
 
@@ -1124,7 +1191,7 @@ class Game extends Phaser.Scene {
           const front = k.startsWith('tuft') ? rnd.frac() < 0.35 : rnd.frac() < 0.12;
           const img = this.add.image(x, GY + rnd.between(8, 16), k).setOrigin(0.5, 1).setScale(sc).setFlipX(rnd.frac() < 0.5)
             .setAngle(rnd.realInRange(-4, 4)).setDepth(front ? 22 : 12.5);
-          tint(img); if (front) img.setTint(L.tint ? 0x7d78b8 : 0xb9cbc4);
+          tint(img); if (front) img.setTint(L.tint ? (L.mood === 'rain' ? 0x7f8f9e : 0x7d78b8) : 0xb9cbc4);
           if (!L.tint && !front && rnd.frac() < 0.5) img.setTint(rnd.pick([0xdfe9dc, 0xc6d8cf, 0xffffff]));
           if (k.startsWith('tuft') || k === 'fern') this.tweens.add({ targets: img, angle: img.angle + rnd.realInRange(1.5, 3), duration: rnd.between(1800, 3200), yoyo: true, repeat: -1, ease: 'Sine.inOut' });
         }
@@ -1157,11 +1224,11 @@ class Game extends Phaser.Scene {
   makeDepth() {
     const L = this.L, night = L.mood === 'night';
     this.fogTexture();
-    const col = night ? 0x8d93d6 : L.tint ? 0xb6b9e0 : 0xcfe4df;
+    const rain = L.mood === 'rain', col = night ? 0x8d93d6 : rain ? 0xc9d5de : L.tint ? 0xb6b9e0 : 0xcfe4df;
     // [profundidad, factor de parallax, deriva, alto relativo, posición vertical (0 arriba – 1 abajo), alfa]
     [[2.5, 0.06, 4, 0.5, 0.52, 0.75], [3.5, 0.14, 7, 0.45, 0.64, 0.65], [4.5, 0.24, 10, 0.42, 0.74, 0.55]]
       .forEach(([d, f, drift, h, y, a]) => {
-        const ts = this.add.tileSprite(0, 0, 10, 10, 'fog').setOrigin(0, 0.5).setScrollFactor(0).setDepth(d).setTint(col).setAlpha(night ? a * 0.8 : a);
+        const ts = this.add.tileSprite(0, 0, 10, 10, 'fog').setOrigin(0, 0.5).setScrollFactor(0).setDepth(d).setTint(col).setAlpha(night ? a * 0.8 : rain ? Math.min(0.95, a * 1.25) : a);
         this.fogs.push({ ts, f, drift, h, y, off: Math.random() * 1000 });
       });
     // Primer plano: siluetas desenfocadas (ya vienen difuminadas) que pasan más rápido que el juego.
@@ -1172,7 +1239,7 @@ class Game extends Phaser.Scene {
     const maquiX = (this.maquiGroup ? this.maquiGroup.getChildren() : []).map(m => m.x);
     const covers = (x, half, tall) => L.spikes.some(([, hx]) => Math.abs(x - at(hx)) < half + 160) || Math.abs(x - at(L.goal)) < half + 260
       || (tall && maquiX.some(mx => Math.abs(x - at(mx)) < half + 40));
-    const dark = night ? 0x141634 : 0x0c1a1b;
+    const dark = night ? 0x141634 : rain ? 0x101b23 : 0x0c1a1b;
     const add = (k, x, sc, yo, flip, a) => {
       const img = this.add.image(x, 0, k).setOrigin(0.5, 1).setScale(sc).setFlipX(flip).setScrollFactor(s, 1).setDepth(30).setTint(dark).setAlpha(a);
       img.yo = yo; img.sc0 = sc; this.fgDeep.push(img); return img;
@@ -1215,6 +1282,8 @@ class Game extends Phaser.Scene {
         x: { min: 0, max: 1700 }, y: -20, lifespan: 9000, speedY: { min: 30, max: 60 }, speedX: { min: -50, max: -15 },
         rotate: { start: 0, end: 540 }, alpha: { start: 0.85, end: 0.2 }, scale: { min: 0.7, max: 1.2 }, frequency: 900,
       }).setScrollFactor(0).setDepth(16);
+    } else if (L.mood === 'rain') {
+      this.makeRain();
     } else {
       const rays = this.layers.find(l => l.k === 'w2_rays');
       if (rays) { rays.ts.setBlendMode('ADD'); this.tweens.add({ targets: rays.ts, alpha: 0.45, duration: 4000, yoyo: true, repeat: -1, ease: 'Sine.inOut' }); }
@@ -1223,6 +1292,36 @@ class Game extends Phaser.Scene {
         scale: { start: 0.25, end: 0.6 }, alpha: { start: 0, end: 1, ease: 'Sine.inOut' }, tint: [0xd7f59a, 0xfff2a8, 0x9fe8ff], frequency: 140, blendMode: 'ADD',
       }).setScrollFactor(0).setDepth(16);
     }
+  }
+  // Lluvia: dos capas de gotas (detrás del terreno y delante del pudú), salpicaduras en el suelo y relámpagos lejanos
+  makeRain() {
+    const vw = () => this.vw || 1280, vh = () => this.vh || 720, rot = 9, vx = -230;
+    const layer = (depth, sc, alpha, freq, speed) => this.add.particles(0, 0, 'drop', {
+      x: { onEmit: () => Phaser.Math.Between(-120, vw() + 260) }, y: -60,
+      lifespan: { onEmit: () => (vh() + 160) / speed * 1000 }, speedY: { min: speed * 0.92, max: speed * 1.08 }, speedX: vx * speed / 1400,
+      rotate: rot, scaleX: sc, scaleY: { min: sc * 0.7, max: sc * 1.2 }, alpha, frequency: freq, quantity: 2,
+    }).setScrollFactor(0).setDepth(depth);
+    this.rainBack = layer(9.4, 0.8, { min: 0.22, max: 0.38 }, 12, 1200);
+    this.rainFront = layer(31, 1.35, { min: 0.3, max: 0.5 }, 30, 1650);
+    // salpicaduras: solo sobre suelo visible
+    const onGround = () => {
+      const cam = this.cameras.main, z = cam.zoom || 1, x0 = cam.scrollX, x1 = x0 + vw();
+      for (let i = 0; i < 6; i++) { const x = Phaser.Math.Between(x0, x1); if (this.L.ground.some(([a, b]) => x > a + 20 && x < b - 20)) return x; }
+      return -999;
+    };
+    this.splash = this.add.particles(0, 0, 'dot', {
+      x: { onEmit: onGround }, y: GY - 4, lifespan: 320, speedY: { min: -170, max: -70 }, speedX: { min: -70, max: 50 }, gravityY: 900,
+      scale: { start: 0.38, end: 0.12 }, alpha: { start: 0.55, end: 0 }, tint: 0xdbe7ee, frequency: 22, quantity: 2,
+    }).setDepth(16);
+    // relámpago lejano: el cielo se aclara un instante (sin tapar el juego)
+    this.flash = this.add.rectangle(0, 0, 4000, 4000, 0xdfeaf2, 0).setOrigin(0).setScrollFactor(0).setDepth(9.3).setBlendMode('ADD');
+    const bolt = () => {
+      if (!this.scene.isActive() || this.state === 'won') return;
+      this.tweens.chain({ targets: this.flash, tweens: [
+        { alpha: 0.28, duration: 70 }, { alpha: 0.06, duration: 110 }, { alpha: 0.22, duration: 60 }, { alpha: 0, duration: 700, ease: 'Sine.out' }] });
+      this.time.delayedCall(Phaser.Math.Between(13000, 26000), bolt);
+    };
+    this.time.delayedCall(Phaser.Math.Between(6000, 10000), bolt);
   }
   spawnFlock() {
     if (!this.scene.isActive() || this.state === 'won') return;
@@ -1396,7 +1495,7 @@ class Game extends Phaser.Scene {
     this.player.setVelocityX(0); this.player.play('idle');
     if (this.registry.get('musicKey')) { this.sound.removeByKey(this.registry.get('musicKey')); this.registry.set('musicKey', null); }
     playSfx(this, 'bell', { volume: 0.7 });
-    this.time.delayedCall(700, () => playSfx(this, 'final', { volume: 0.38 }));
+    this.time.delayedCall(700, () => playSfx(this, 'm_win', { volume: 0.4 }));
     this.sparkle.explode(40, this.L.goal, GY - 170);
     let done = []; try { done = JSON.parse(store('rpr-done') || '[]'); } catch (e) {}
     if (!done.includes(this.levelIndex)) { done.push(this.levelIndex); store('rpr-done', JSON.stringify(done)); }
@@ -1439,7 +1538,7 @@ class Game extends Phaser.Scene {
       });
     }
     if (this.rootDefs.length) {
-      const g = this.roots; g.clear(); g.lineStyle(3, this.L.tint ? 0x2a2340 : 0x2c2118, 0.9);
+      const g = this.roots; g.clear(); g.lineStyle(3, this.L.tint ? (this.L.mood === 'rain' ? 0x25313a : 0x2a2340) : 0x2c2118, 0.9);
       const t = time / 1000;
       for (const r of this.rootDefs) {
         const sw = Math.sin(t * 1.3 + r.ph) * 5;
@@ -1502,6 +1601,15 @@ class Game extends Phaser.Scene {
 
 // =====================================================
 // Pausa / Derrota / Victoria: el juego se desenfoca, entra el follaje en parallax y aparece el cuadro de madera.
+// Marco de ramas/pasto (1280×720) como nineslice: las esquinas y el grosor del borde se mantienen
+// iguales en celular vertical u horizontal; solo se alargan los tramos rectos.
+const FRAME_SLICE = { victory_frame: [96, 96, 80, 80], defeat_frame: [90, 90, 70, 70] };
+function frameBoard(scene, key, innerH) {
+  const { W, H } = view(scene), [l, r, t, b] = FRAME_SLICE[key];
+  const k = Math.min(W * 0.96 / 1280, H * 0.94 / 720, 1.1);
+  const dw = W * 0.96, dh = Math.min(H * 0.98, Math.max(innerH + (t + b) * k * 0.9, (t + b) * k * 1.6));
+  return scene.add.nineslice(W / 2, H / 2, key, null, dw / k, dh / k, l, r, t, b).setScale(k);
+}
 class Overlay extends Phaser.Scene {
   constructor() { super('Overlay'); }
   create(data) {
@@ -1562,9 +1670,7 @@ class Overlay extends Phaser.Scene {
     let items = [], buttons;
     if (mode === 'win') {
       // Marco de ramas a pantalla; contenido en una columna, o en dos si la pantalla es baja (celular acostado)
-      this.board = this.add.image(cx, H / 2, 'victory_frame');
-      if (portrait) this.board.setDisplaySize(W * 0.96, Math.min(H * 0.7, W * 0.96 * 1.36)); else this.board.setDisplaySize(W * 0.96, H * 0.94);
-      const next = data.level < LEVELS.length - 1;
+      const next = data.level < PLAY - 1;
       const res = data.result || { level: data.level, maquis: data.maquis, total: data.total, time: 0, score: 0, stars: 1 };
       buttons = [...(next ? [{ id: 'next', label: 'Siguiente nivel' }] : []), { id: 'share', label: 'Compartir puntaje' }, { id: 'restart', label: 'Repetir nivel' }, { id: 'exit', label: 'Menú principal' }];
       const nb = buttons.length, gapB = UIT.btnGap * U;
@@ -1579,6 +1685,8 @@ class Overlay extends Phaser.Scene {
         ix = cx; yTop = H / 2 - (infoH + 30 * U + btnsH) / 2;
         this.btnX = cx; this.btnY = yTop + infoH + 30 * U;
       }
+      // marco de ramas que envuelve el contenido (bordes con grosor constante, sin estirarse)
+      this.board = frameBoard(this, 'victory_frame', twoCol ? H * 0.94 : infoH + 30 * U + btnsH + 10 * U);
       const ts = Math.min(0.55 * U, (twoCol ? W * 0.4 : W * 0.72) / 693) / HI;
       const title = this.add.image(ix, yTop + 40 * U, 'victoria_titulo').setScale(ts);
       // estrellas: tres maquis dorados que aparecen en secuencia
@@ -1605,7 +1713,7 @@ class Overlay extends Phaser.Scene {
       const counter = { v: 0 };
       this.tweens.add({ targets: counter, v: res.score, duration: 1100, delay: 400 * D, ease: 'Cubic.out', onUpdate: () => scoreTxt.setText(Math.round(counter.v).toLocaleString('es-CL') + ' pts') });
       const subMsg = (res.unlocked && res.unlocked.length) ? `Desbloqueaste en Galería: ${res.unlocked.join(', ')}` : res.record ? '¡Nuevo récord personal!' : '';
-      const sub = subMsg ? this.add.text(ix, yTop + 214 * U, subMsg, { fontFamily: FONT, fontSize: Math.round(14 * U), fontStyle: '700', color: res.unlocked && res.unlocked.length ? '#ffd27a' : '#cfe0d6', align: 'center', wordWrap: { width: (twoCol ? W * 0.36 : W * 0.8) } }).setOrigin(0.5, 0.5) : null;
+      const sub = subMsg ? this.add.text(ix, yTop + 204 * U, subMsg, { fontFamily: FONT, fontSize: Math.round(14 * U), fontStyle: '700', color: res.unlocked && res.unlocked.length ? '#ffd27a' : '#cfe0d6', align: 'center', wordWrap: { width: (twoCol ? W * 0.44 : W * 0.8) } }).setOrigin(0.5, 0) : null;
       this.rankSlot = { x: ix, y: yTop + 268 * U, w: twoCol ? W * 0.4 : Math.min(W * 0.86, 520 * U) };
       this.time.delayedCall(1500 * D + 50, () => this.offerRanking(res));
       // la imagen para compartir se prepara antes, así el botón comparte dentro del mismo toque
@@ -1615,14 +1723,15 @@ class Overlay extends Phaser.Scene {
       this.tweens.add({ targets: title, alpha: 1, scale: ts, duration: 520, ease: 'Back.out', delay: 200 * D });
       this.winRes = res;
     } else if (mode === 'dead') {
-      this.board = this.add.image(cx, H / 2, 'defeat_frame');
-      if (portrait) this.board.setDisplaySize(W * 0.96, Math.min(H * 0.62, W * 0.96 * 1.2)); else this.board.setDisplaySize(W * 0.96, H * 0.94);
-      const bh = this.board.displayHeight, top = H / 2 - bh / 2;
       const ts = Math.min(0.75 * U, W * 0.6 / 417) / HI;
-      const title = this.add.image(cx, H / 2 - Math.min(90, bh * 0.2), 'defeat_title').setScale(ts);
+      const title = this.add.image(cx, 0, 'defeat_title').setScale(ts).setDepth(1);
       items = [title];
       buttons = [{ id: 'restart', label: 'Volver a intentar' }, { id: 'exit', label: 'Menú principal' }];
-      this.btnY = title.y + 70 * U; this.btnGap = UIT.btnGap * U;
+      this.btnGap = UIT.btnGap * U;
+      // título + botones centrados dentro del marco
+      const th = title.displayHeight, span = th / 2 + 70 * U + this.btnGap + 22 * U;
+      title.y = H / 2 - span / 2 + th / 2; this.btnY = title.y + 70 * U;
+      this.board = frameBoard(this, 'defeat_frame', portrait ? Math.max(span + 150 * U, W * 0.62) : H * 0.94);
       const sx = title.scaleX; title.setAlpha(0).setScale(sx * 1.12, sx);
       this.tweens.add({ targets: title, alpha: 1, scaleX: sx, duration: 480, ease: 'Cubic.out', delay: 220 * D });
     } else {
@@ -1674,6 +1783,7 @@ class Overlay extends Phaser.Scene {
   // si no, aparece el campo dentro del panel. El resultado queda visible con su puesto y un enlace al ranking.
   offerRanking(res) {
     if (!res || !res.score || this.closing) return;
+    if (LEVELS[res.level].preview) return this.rankStatus('Nivel en vista previa: aún sin ranking');
     const { x, y } = this.rankSlot;
     const send = (name, form) => {
       if (form) { form.busy(true); form.msg('Guardando…'); } else this.rankStatus('Guardando en el ranking…');
@@ -1732,7 +1842,7 @@ class Overlay extends Phaser.Scene {
     if (id === 'exit' && this.data_.mode === 'pause') { const g = this.scene.get('Game'); track('quit', { level: this.data_.level, x: Math.round(g.player ? g.player.x : 0) }); }
     const lvl = this.data_.level;
     this.clearRankUI && this.clearRankUI();
-    const fin = this.sound.get('final'); if (fin && id !== 'resume') this.tweens.add({ targets: fin, volume: 0, duration: 400, onComplete: () => this.sound.removeByKey('final') });
+    const fin = this.sound.get('m_win'); if (fin && id !== 'resume') this.tweens.add({ targets: fin, volume: 0, duration: 400, onComplete: () => this.sound.removeByKey('m_win') });
     const finish = () => {
       if (id === 'resume') { this.scene.resume('Game'); this.scene.stop(); return; }
       this.scene.stop('Game');
