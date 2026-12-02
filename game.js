@@ -19,7 +19,7 @@ function computeSize() {
 }
 // Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
 // Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
-const ASSET_V = '?v=20261202b';
+const ASSET_V = '?v=20261202c';
 // Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
 const DEPTH_FX = !/[?&]noprof\b/.test(location.search);
 const HI = 2;
@@ -515,8 +515,8 @@ class Preload extends Phaser.Scene {
     ['g_mid','g_edgeL','g_edgeR','g_mid_ext','g_edgeL_ext','g_edgeR_ext','pillar','pillar_ext','island','block_a','block_b','block_c',
      'stump','fern','bush_big','bush_s','tuft_a','tuft_b','tuft_c','spikes_a','spikes_b','spike_c','spike_d',
      'pill','maqui','defeat_frame','rays_a','rays_b',
-     'cover_shadow','maqui_gold','fg_fern','fg_bush','fg_0396','fg_0399','fg_0397','soft_bush','soft_fern',
-     'fol_0396','fol_0397','fol_0398','fol_0399','fol_0400','fol_0401']
+     'cover_shadow','maqui_gold','soft_bush',
+     'fgx_vine','fgx_trees','fol_0396','fol_0397','fol_0398','fol_0399','fol_0400','fol_0401']
       .forEach(k => this.load.image(k, A + k + '.png' + V));
     ['card_L0', 'card_L1', 'card_L2'].forEach(k => this.load.image(k, A + k + '.jpg' + V));
     GALLERY.forEach(g => this.load.image('thumb_' + g.id, A + 'descargas/thumb_' + g.id + '.webp' + V));
@@ -1003,7 +1003,6 @@ class Game extends Phaser.Scene {
       if (hasL) { tint(this.add.image(a, y0, 'g_edgeL').setOrigin(0).setDepth(12)); tint(this.add.tileSprite(a, y0 + 383, EL, DEEP - y0, 'g_edgeL_ext').setOrigin(0).setDepth(12)); }
       if (hasR) { tint(this.add.image(x1, y0, 'g_edgeR').setOrigin(0).setDepth(12)); tint(this.add.tileSprite(x1, y0 + 383, ER, DEEP - y0, 'g_edgeR_ext').setOrigin(0).setDepth(12)); }
       body(this.solids, a + 4, GY, b - a - 8, 260);
-      this.scatterPlants(a, b, tint);
     });
 
     // Decoración detrás del pudú
@@ -1073,6 +1072,7 @@ class Game extends Phaser.Scene {
       }
     }
     this.spikesAll = spikes;
+    L.ground.forEach(([a, b]) => this.scatterPlants(a, b));   // después de las espinas: la vegetación las respeta
     spikes.forEach(([k, x]) => {
       const img = this.add.image(x, GY + 6, k).setOrigin(0.5, 1).setScale(1.1).setDepth(13);
       if (L.tint) img.setTint(L.mood === 'rain' ? 0xc3cdd6 : 0xc9a9d8);
@@ -1180,27 +1180,48 @@ class Game extends Phaser.Scene {
 
   // ---- Vegetación orgánica sobre el suelo: grupos irregulares de pastos, helechos y arbustos del tileset,
   // con escala, giro y tono variados. Algunos quedan delante del pudú para dar profundidad. Se evitan espinas y meta.
-  scatterPlants(a, b, tint) {
+  // Vegetación del suelo, en dos pasadas con semilla propia por tramo (cada tramo es distinto):
+  // 1) un borde de pasto irregular que rompe la línea recta del terreno;
+  // 2) racimos variados (matas, helechos, arbustos) con tamaño, giro, espejo y tono al azar.
+  // Delante del pudú solo matas bajas, y nunca sobre espinas ni la meta.
+  scatterPlants(a, b) {
     const L = this.L, rnd = new Phaser.Math.RandomDataGenerator([L.name + a]);
-    const avoid = x => (this.spikesAll || L.spikes).some(([, hx]) => Math.abs(x - hx) < 110) || Math.abs(x - L.goal) < 140 || L.stumps.some(([, sx]) => Math.abs(x - sx) < 70);
-    const pick = () => { const r = rnd.frac(); return r < 0.5 ? rnd.pick(['tuft_a', 'tuft_b', 'tuft_c']) : r < 0.72 ? 'fern' : r < 0.92 ? 'bush_s' : 'bush_big'; };
-    let x = a + rnd.between(30, 90);
+    const near = (x, d) => (this.spikesAll || L.spikes).some(([, hx]) => Math.abs(x - hx) < d) || Math.abs(x - L.goal) < d + 30;
+    const avoid = x => near(x, 110) || L.stumps.some(([, sx]) => Math.abs(x - sx) < 70);
+    const frontTint = L.tint ? (L.mood === 'rain' ? 0x7f8f9e : 0x7d78b8) : 0xb9cbc4;
+    const mul = (c1, c2) => ((((c1 >> 16) & 255) * ((c2 >> 16) & 255) / 255) << 16) | ((((c1 >> 8) & 255) * ((c2 >> 8) & 255) / 255) << 8) | ((c1 & 255) * (c2 & 255) / 255);
+    const shades = [0xffffff, 0xe8f1de, 0xd6e6d6, 0xc6d8cc, 0xf0f2d6, 0xdfe9dc];
+    const put = (k, x, sc, front, sway) => {
+      const img = this.add.image(x, GY + rnd.between(7, 16), k).setOrigin(0.5, 1).setScale(sc).setFlipX(rnd.frac() < 0.5)
+        .setAngle(rnd.realInRange(-5, 5)).setDepth(front ? 22 : rnd.frac() < 0.5 ? 12.5 : 12.4);
+      if (front) img.setTint(frontTint);
+      else { const sh = rnd.pick(shades); img.setTint(L.tint ? mul(L.tint, sh) : sh); }
+      if (sway) this.tweens.add({ targets: img, angle: img.angle + rnd.realInRange(1.5, 3), duration: rnd.between(1800, 3400), yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: rnd.between(0, 1500) });
+      return img;
+    };
+    const tuft = () => rnd.pick(['tuft_a', 'tuft_b', 'tuft_c']);
+    // 1) borde de pasto: matas pequeñas a intervalos irregulares, con algunos claros
+    for (let x = a + rnd.between(10, 40); x < b - 14; x += rnd.between(16, 46)) {
+      if (rnd.frac() < 0.12) { x += rnd.between(40, 110); continue; }   // claros naturales
+      if (near(x, 60)) continue;
+      const front = rnd.frac() < 0.18 && !near(x, 110);
+      put(tuft(), x, rnd.realInRange(0.8, front ? 1.3 : 1.75), front, rnd.frac() < 0.3);
+    }
+    // 2) racimos
+    const pick = () => { const r = rnd.frac(); return r < 0.34 ? tuft() : r < 0.56 ? 'fern' : r < 0.72 ? 'bush_s' : r < 0.86 ? 'soft_bush' : 'bush_big'; };
+    let x = a + rnd.between(30, 120);
     while (x < b - 50) {
-      const n = rnd.between(2, 5);                    // racimo de 2 a 5 plantas
+      const n = rnd.between(2, 6);
       for (let i = 0; i < n && x < b - 50; i++) {
         if (!avoid(x)) {
-          const k = pick(), big = k === 'bush_big' || k === 'fern';
-          const sc = (k.startsWith('tuft') ? rnd.realInRange(1.3, 2.1) : big ? rnd.realInRange(0.7, 1.05) : rnd.realInRange(0.85, 1.25));
-          const front = k.startsWith('tuft') ? rnd.frac() < 0.35 : rnd.frac() < 0.12;
-          const img = this.add.image(x, GY + rnd.between(8, 16), k).setOrigin(0.5, 1).setScale(sc).setFlipX(rnd.frac() < 0.5)
-            .setAngle(rnd.realInRange(-4, 4)).setDepth(front ? 22 : 12.5);
-          tint(img); if (front) img.setTint(L.tint ? (L.mood === 'rain' ? 0x7f8f9e : 0x7d78b8) : 0xb9cbc4);
-          if (!L.tint && !front && rnd.frac() < 0.5) img.setTint(rnd.pick([0xdfe9dc, 0xc6d8cf, 0xffffff]));
-          if (k.startsWith('tuft') || k === 'fern') this.tweens.add({ targets: img, angle: img.angle + rnd.realInRange(1.5, 3), duration: rnd.between(1800, 3200), yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+          const k = pick(), big = k === 'bush_big' || k === 'fern' || k === 'soft_bush';
+          const sc = k.startsWith('tuft') ? rnd.realInRange(1.3, 2.2) : big ? rnd.realInRange(0.6, 1.1) : rnd.realInRange(0.8, 1.3);
+          const front = k.startsWith('tuft') ? rnd.frac() < 0.3 : rnd.frac() < 0.08;
+          put(k, x, sc, front, k.startsWith('tuft') || k === 'fern');
         }
-        x += rnd.between(22, 52);
+        x += rnd.between(18, 58);
       }
-      x += rnd.between(60, 190);
+      x += rnd.between(40, 150);
     }
   }
 
@@ -1270,6 +1291,20 @@ class Game extends Phaser.Scene {
       const img = this.add.image(x, 0, k).setOrigin(0.5, 1).setScale(sc).setFlipX(flip).setScrollFactor(s, 1).setDepth(30).setTint(dark).setAlpha(a);
       img.yo = yo; img.sc0 = sc; this.fgDeep.push(img); return img;
     };
+    // Siluetas del bosque nocturno (recortadas y desenfocadas): enredaderas que cuelgan arriba,
+    // tocón y matorral abajo, y troncos delgados (solo en pantalla horizontal). Se alternan y nunca se repiten seguidas.
+    const kinds = ['fgx_vine', 'fgx_trees'];   // tocón y matorral abajo se leían como manchas: fuera
+    let last = '', x = rnd.between(900, 1500);
+    while (x < L.width + 600) {
+      const k = last === 'fgx_vine' ? 'fgx_trees' : 'fgx_vine';
+      const half = k === 'fgx_trees' ? 260 : k === 'fgx_bush' ? 330 : k === 'fgx_vine' ? 380 : 230;
+      if (k === 'fgx_vine' ? Math.abs(x - at(L.goal)) > 500 : !covers(x, half, true)) {
+        const img = add(k, x, 1, 0, rnd.frac() < 0.5, k === 'fgx_vine' ? 0.95 : 0.86);
+        img.kind = k; img.sc0 = k === 'fgx_vine' ? rnd.realInRange(1.25, 1.6) : rnd.realInRange(0.85, 1.1);
+        if (k === 'fgx_vine') img.setOrigin(0.5, 0);
+        last = k; x += rnd.between(1100, 1700);
+      } else { x += 200; if (k === 'fgx_trees' && rnd.frac() < 0.3) last = 'fgx_trees'; }
+    }
     // sombra suave en el borde inferior que une todo
     if (!this.textures.exists('ovl_bottom')) {
       const t = this.textures.createCanvas('ovl_bottom', 4, 256), g = t.getContext(), gr = g.createLinearGradient(0, 0, 0, 256);
@@ -1433,7 +1468,14 @@ class Game extends Phaser.Scene {
     // los matorrales bajos nunca suben más allá de la línea del suelo (no tapan por dónde se corre)
     // el follaje bajo asoma solo hasta poco más abajo de la línea del suelo (no tapa por dónde se corre)
     (this.fgDeep || []).forEach(o => {
-      o.setY(camY + H + o.yo);
+      if (!o.kind) return o.setY(camY + H + o.yo);
+      if (o.kind === 'fgx_vine') return o.setScale(o.sc0).setY(camY - 14);
+      if (o.kind === 'fgx_trees') {   // troncos de arriba abajo: solo si la pantalla es horizontal
+        o.setVisible(W > H * 1.2); o.setScale(Math.max(o.sc0, (H + 70) / 564)); return o.setY(camY + H + 24);
+      }
+      // tocón y matorral: asoman como máximo ~150 px sobre el suelo y su base queda bajo el borde de la pantalla
+      o.setScale(o.sc0);
+      o.setY(Math.max(camY + H + 12, GY - 200 + o.displayHeight));
     });
     if (this.fgShade) {
       this.fgShade.setPosition(0, H + 2).setDisplaySize(W, Math.max(80, H - (GY - camY) + 60));
