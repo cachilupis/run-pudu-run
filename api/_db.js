@@ -4,9 +4,10 @@
 // avanzadas al mes, por eso no sirve para registrar eventos de juego.
 import { list } from '@vercel/blob';
 
-export const TOTAL = [57, 54, 57];        // maquis por nivel
-export const PAR = [90, 95, 100];         // tiempo par por nivel (s)
-export const MIN_TIME = [14, 14, 15];     // nadie termina más rápido que esto (el bot de QA tarda ~19 s)
+// índices 0-2 = modo normal, 3-5 = modo difícil (mismos niveles)
+export const TOTAL = [57, 54, 57, 57, 54, 57];        // maquis por nivel
+export const PAR = [90, 95, 100, 90, 95, 100];         // tiempo par por nivel (s)
+export const MIN_TIME = [14, 14, 15, 14, 14, 15];     // nadie termina más rápido que esto (el bot de QA tarda ~19 s)
 export const NAME_RE = /^[\p{L}\p{N} _.-]{1,14}$/u;
 export const UID_RE = /^[a-z0-9]{8,24}$/;
 export const score = (l, m, t) => 1000 + m * 50 + Math.max(0, Math.round((PAR[l] - t) * 20));

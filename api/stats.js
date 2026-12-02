@@ -2,7 +2,7 @@
 // Si existe la variable STATS_KEY en Vercel, se exige esa clave.
 import { hasRedis, redis, day } from './_db.js';
 
-const LEVELS = 3;
+const LEVELS = 6;   // 0-2 normal, 3-5 difícil
 const obj = a => { const o = {}; for (let i = 0; i < (a || []).length; i += 2) o[a[i]] = Number(a[i + 1]); return o; };
 
 export default async function handler(req, res) {

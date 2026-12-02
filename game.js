@@ -266,11 +266,18 @@ function nameForm(scene, x, y, { label = 'Tu nombre para el ranking', onSave, on
   scene.events.once('shutdown', api.remove);
   return api;
 }
+// ---------- Modo difícil ----------
+// Cada nivel tiene dos "pistas" de ranking y estrellas: normal (0-2) y difícil (3-5).
+// Difícil: sin doble salto, plataformas más rápidas y bloques que caen antes.
+const HARD = () => store('rpr-hard') === '1';
+const slotOf = (level, hard) => level + (hard ? LEVELS.length : 0);
+const slotName = slot => LEVELS[slot % LEVELS.length].name + (slot >= LEVELS.length ? ' · Difícil' : '');
+const MAX_STARS = () => LEVELS.length * 3 * 2;
 // ---------- Estrellas (maquis dorados) por nivel ----------
 // ★ terminar · ★ al menos 85% de los maquis · ★ bajo el tiempo objetivo
 const STAR_T = [33, 36, 39];
 const STAR_PCT = 0.85;
-function starsFor(r) { return 1 + (r.maquis >= Math.ceil(r.total * STAR_PCT) ? 1 : 0) + (r.time <= STAR_T[r.level] ? 1 : 0); }
+function starsFor(r) { return 1 + (r.maquis >= Math.ceil(r.total * STAR_PCT) ? 1 : 0) + (r.time <= STAR_T[r.level] + (r.hard ? 4 : 0) ? 1 : 0); }
 const Stars = {
   all() { try { return JSON.parse(store('rpr-stars') || '{}') || {}; } catch (e) { return {}; } },
   get(level) { return this.all()[level] || 0; },
@@ -301,7 +308,7 @@ function makeCard(scene, r) {
   c.drawImage(img('card_L' + r.level), 0, 0);
   const x = 72, sh = (b = 10) => { c.shadowColor = 'rgba(0,0,0,0.75)'; c.shadowBlur = b; c.shadowOffsetY = 3; };
   c.textBaseline = 'alphabetic'; sh();
-  c.fillStyle = CREAM; c.font = `700 46px ${FONT}`; c.fillText(LEVELS[r.level].name, x, 520);
+  c.fillStyle = CREAM; c.font = `700 46px ${FONT}`; c.fillText(slotName(r.slot ?? r.level), x, 520);
   const gold = img('maqui_gold'), st = r.stars || 1;
   for (let i = 0; i < 3; i++) {
     c.save(); if (i >= st) { c.globalAlpha = 0.28; c.filter = 'grayscale(1) brightness(0.7)'; }
@@ -327,7 +334,7 @@ function cardFile(scene, r) {
 // Se llama dentro del gesto del usuario: compartir nativo (celular) o descarga de la imagen
 function shareCard(file, r) {
   if (!file) return false;
-  const text = `Hice ${r.score.toLocaleString('es-CL')} pts en Run Pudu Run · ${LEVELS[r.level].name}. ¿Me superas? https://${SITE}`;
+  const text = `Hice ${r.score.toLocaleString('es-CL')} pts en Run Pudu Run · ${slotName(r.slot ?? r.level)}. ¿Me superas? https://${SITE}`;
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     navigator.share({ files: [file], title: 'Run Pudu Run', text }).catch(() => {});
     return true;
@@ -606,6 +613,7 @@ class Menu extends Phaser.Scene {
   // en pantallas bajas el ranking y la galería ocupan el espacio del logo: se desvanece mientras tanto
   showLogo(on) { if (!this.logo) return; this.tweens.killTweensOf(this.logo); this.tweens.add({ targets: this.logo, alpha: on ? 1 : 0, duration: 260 }); }
   showMain(delay = 0) {
+    if (this.hint) this.hint.setVisible(true);
     this.clearPanel();
     this.group = new ButtonGroup(this, [
       { id: 'play', label: 'Nueva partida' },
@@ -621,31 +629,37 @@ class Menu extends Phaser.Scene {
   update(t, dt) { (this.menuLayers || []).forEach(l => { l.tilePositionX += l.sp * dt / 1000 / l.tileScaleX; }); }
   showLevels() {
     this.clearPanel(); this.view = 'levels';
-    let done = []; try { done = JSON.parse(store('rpr-done') || '[]'); } catch (e) {}
+    if (this.hint) this.hint.setVisible(false);
+    const hard = HARD(), n = LEVELS.length;
     this.group = new ButtonGroup(this, [
       ...LEVELS.map((l, i) => ({ id: 'L' + i, label: l.name })),
+      { id: 'mode', label: hard ? 'Modo: Difícil' : 'Modo: Normal' },
       { id: 'back', label: 'Volver' },
-    ], id => { if (id === 'back') this.showMain(); else this.startLevel(+id.slice(1)); },
-      { ...this.btnOpts(), immediate: id => { if (id !== 'back') autoFullscreen(this); } });
+    ], id => {
+      if (id === 'back') this.showMain();
+      else if (id === 'mode') { store('rpr-hard', hard ? '0' : '1'); this.showLevels(); }
+      else this.startLevel(+id.slice(1));
+    }, { ...this.btnOpts(), immediate: id => { if (id.startsWith('L')) autoFullscreen(this); } });
+    this.group.items.forEach(b => { if (b.id === 'mode') b.keepOpen = true; });
     this.place(this.group);
-    // estrellas ganadas por nivel (maquis dorados) a la derecha de cada nivel
+    if (hard) this.group.items[n].txt.setColor('#ff9b7a');
+    // estrellas ganadas por nivel (maquis dorados) a la derecha de cada nivel, en el modo elegido
     const U = this.U, st = Stars.all();
     this.group.items.forEach((b, i) => {
-      if (i >= LEVELS.length) return;
-      const x0 = b.x + b.pill.width / PILL * b.k / 2 + 4 * U;
+      if (i >= n) return;
+      const x0 = b.x + b.pill.width / PILL * b.k / 2 + 4 * U, got = st[slotOf(i, hard)] || 0;
       for (let j = 0; j < 3; j++) {
-        const on = j < (st[i] || 0);
+        const on = j < got;
         const m = this.add.image(x0 + j * 19 * U, b.y, 'maqui_gold').setScale(0.085 * U).setAlpha(0);
-        if (!on) m.setTint(0x33424a);
+        if (!on) m.setTint(0x33424a); else if (hard) m.setTint(0xffb08f);
         this.tweens.add({ targets: m, alpha: on ? 1 : 0.55, duration: 300, delay: 150 + i * 70 + j * 40 });
         this.panel.push(m);
       }
     });
-    const tot = this.add.text(this.colX, this.btnY + LEVELS.length * this.gap + this.gap * 0.62 + 8 * U, `Estrellas: ${Stars.total()} / ${LEVELS.length * 3}`,
-      { fontFamily: FONT, fontSize: Math.round(14 * U), fontStyle: '700', color: '#9fc7b8' }).setOrigin(0.5).setAlpha(0);
-    this.group.items[LEVELS.length].setPos(this.colX, this.btnY + LEVELS.length * this.gap + 14 * U);
-    tot.setY(this.btnY + (LEVELS.length + 1) * this.gap - 2 * U);
-    this.tweens.add({ targets: tot, alpha: 0.9, duration: 400, delay: 350 }); this.panel.push(tot);
+    const info = hard ? 'Más espinas · doble salto débil · plataformas rápidas' : `Estrellas: ${Stars.total()} / ${MAX_STARS()}`;
+    const tot = this.add.text(this.colX, this.btnY + (n + 2) * this.gap - 6 * U, info,
+      { fontFamily: FONT, fontSize: Math.round(14 * U), fontStyle: '700', color: hard ? '#ffb08f' : '#9fc7b8' }).setOrigin(0.5).setAlpha(0);
+    this.tweens.add({ targets: tot, alpha: 0.95, duration: 400, delay: 350 }); this.panel.push(tot);
   }
   showOptions() {
     this.clearPanel(); this.view = 'options';
@@ -699,7 +713,7 @@ class Menu extends Phaser.Scene {
     this.clearPanel(); this.view = 'ranking'; this.rankLevel = level; this.showLogo(false);
     if (this.hint) this.hint.setVisible(false);
     track('ranking_view', { level });
-    const U = this.U, { W, H } = view(this), n = LEVELS.length;
+    const U = this.U, { W, H } = view(this), n = LEVELS.length * 2;
     const cx = this.portrait ? W / 2 : this.colX;
     const PW = this.portrait ? W * 0.92 : Math.min(W * 0.5, 640 * U);
     const top0 = this.portrait ? Math.max(H * 0.2, H - Math.min(H * 0.74, 1000 * U) - 16 * U) : H * 0.04;
@@ -708,7 +722,7 @@ class Menu extends Phaser.Scene {
     const g = this.organicPanel(x0, y0, x1, y1);
     // Cabecera ‹ nivel ›
     this.group = new ButtonGroup(this, [
-      { id: 'prev', label: '‹' }, { id: 'title', label: LEVELS[level].name }, { id: 'next', label: '›' }, { id: 'back', label: 'Volver' },
+      { id: 'prev', label: '‹' }, { id: 'title', label: slotName(level) }, { id: 'next', label: '›' }, { id: 'back', label: 'Volver' },
     ], id => {
       if (id === 'prev') this.showRanking((level + n - 1) % n);
       else if (id === 'next' || id === 'title') this.showRanking((level + 1) % n);
@@ -800,7 +814,7 @@ class Menu extends Phaser.Scene {
     const blockH = 40 * U + rows * cellH + 84 * U;
     const y0 = (H - blockH) / 2;
     this.organicPanel(x - avail / 2 - 12 * U, y0 - 10 * U, x + avail / 2 + 12 * U, y0 + blockH + 4 * U);
-    const head = this.add.text(x, y0 + 12 * U, `Galería · ${have} / ${LEVELS.length * 3} estrellas`, { fontFamily: FONT, fontSize: Math.round(15 * U), fontStyle: '700', color: GOLD }).setOrigin(0.5).setShadow(0, 2, '#000', 4);
+    const head = this.add.text(x, y0 + 12 * U, `Galería · ${have} / ${MAX_STARS()} estrellas`, { fontFamily: FONT, fontSize: Math.round(15 * U), fontStyle: '700', color: GOLD }).setOrigin(0.5).setShadow(0, 2, '#000', 4);
     this.panel.push(head);
     const link = (lx, ly, label, cb) => {
       const t = this.add.text(lx, ly, label, { fontFamily: FONT, fontSize: Math.round(13 * U), fontStyle: '800', color: '#9fe3c4' }).setOrigin(0.5).setInteractive({ useHandCursor: true });
@@ -837,7 +851,7 @@ class Menu extends Phaser.Scene {
       this.panel.push(...parts);
     });
     const by = y0 + 40 * U + rows * cellH;
-    const hint = this.add.text(x, by + 8 * U, have < LEVELS.length * 3 ? 'Gana estrellas en cada nivel para desbloquear más arte' : '¡Desbloqueaste todo el arte!', { fontFamily: FONT, fontSize: Math.round(13 * U), color: '#9fbdb2' }).setOrigin(0.5);
+    const hint = this.add.text(x, by + 8 * U, have < 9 ? 'Gana estrellas en cada nivel para desbloquear más arte' : '¡Desbloqueaste todo el arte!', { fontFamily: FONT, fontSize: Math.round(13 * U), color: '#9fbdb2' }).setOrigin(0.5);
     this.panel.push(hint);
     this.group = new ButtonGroup(this, [{ id: 'back', label: 'Volver' }], () => { if (this.hint) this.hint.setVisible(true); this.showMain(); }, this.btnOpts());
     this.group.layout(x, by + 46 * U, 0); this.group.intro(0);
@@ -861,7 +875,7 @@ class Menu extends Phaser.Scene {
     this.input.keyboard.once('keydown-ESC', esc);
   }
   startLevel(i) {
-    this.cameras.main.fadeOut(350, 0, 0, 0, (c, p) => { if (p === 1) this.scene.start('Game', { level: i }); });
+    this.cameras.main.fadeOut(350, 0, 0, 0, (c, p) => { if (p === 1) this.scene.start('Game', { level: i, hard: HARD() }); });
   }
 }
 
@@ -871,10 +885,13 @@ class Game extends Phaser.Scene {
   create(data = {}) {
     this.zoomR = true;
     const L = this.L = LEVELS[this.levelIndex = data.level || 0];
+    this.hard = !!data.hard; this.slot = slotOf(this.levelIndex, this.hard); this.maxAir = PHYS.airJumps;
+    // Difícil: doble salto más débil y menos margen para saltar al borde (coyote)
+    this.airVel = this.hard ? 800 : PHYS.airJumpVel; this.coyote = this.hard ? 50 : PHYS.coyoteMs;
     // la escena se reutiliza entre niveles: limpiar referencias del nivel anterior
     this.front = []; this.rayGroups = this.clouds = this.leaves = this.fireflies = this.sun = this.touchUI = null; this.rootDefs = [];
     this.state = 'play'; this.maquis = 0;
-    track('start', { level: this.levelIndex });
+    track('start', { level: this.slot });
     this.registry.set('wantMusic', L.music); this.registry.set('wantAmb', L.amb);
     this.physics.world.setBounds(0, -600, L.width, DEEP + 600);
     this.physics.world.gravity.y = PHYS.gravity;
@@ -961,7 +978,7 @@ class Game extends Phaser.Scene {
       this.movers.add(r);
       r.body.setAllowGravity(false).setImmovable(true);
       const c = r.body.checkCollision; c.down = c.left = c.right = false;
-      return { r, img, x, y, ax, ay, ms, ph: i * 1.7 };
+      return { r, img, x, y, ax, ay, ms: this.hard ? ms * 0.7 : ms, ph: i * 1.7 };
     });
     // Bloques que se desmoronan: tiemblan al pisarlos, caen y reaparecen
     this.crumbles = this.physics.add.staticGroup();
@@ -973,7 +990,20 @@ class Game extends Phaser.Scene {
     });
 
     // Espinas
-    L.spikes.forEach(([k, x]) => {
+    const spikes = L.spikes.slice();
+    if (this.hard) {
+      // maquis cerca del suelo: nunca poner una espina debajo
+      const low = []; L.maquis((x, y, n, dx = 60) => { for (let i = 0; i < n; i++) if (y > GY - 120) low.push(x + i * dx); },
+        (x, y, n, dx = 55, h = 90) => { for (let i = 0; i < n; i++) { const t = n > 1 ? i / (n - 1) : 0.5; if (y - Math.sin(t * Math.PI) * h > GY - 120) low.push(x + i * dx); } });
+      const busy = [...L.spikes.map(s => s[1]), ...L.stumps.map(s => s[1]), ...(L.decor || []).filter(d => d[0] === 'bush_big').map(d => d[1]), ...low];
+      let last = -9999;
+      for (const [a, b] of L.ground) for (let x = a + 260; x < b - 260; x += 60) {
+        if (x < 700 || Math.abs(x - L.goal) < 500 || x - last < 900) continue;
+        if (busy.every(bx => Math.abs(bx - x) > 320)) { spikes.push([['spikes_a', 'spikes_b', 'spike_c'][spikes.length % 3], x]); last = x; }
+      }
+    }
+    this.spikesAll = spikes;
+    spikes.forEach(([k, x]) => {
       const img = this.add.image(x, GY + 6, k).setOrigin(0.5, 1).setScale(1.1).setDepth(13);
       if (L.tint) img.setTint(0xc9a9d8);
       const w = img.displayWidth * 0.6, h = img.displayHeight * 0.55;
@@ -1027,7 +1057,7 @@ class Game extends Phaser.Scene {
     // Primer plano: helechos y arbustos desenfocados (sin bordes rectos). Se evita que tapen espinas:
     // un objeto con scrollFactor 1.3 se ve sobre la espina cuando x ≈ hx + 0.3·(hx − 640).
     const fgTint = L.mood === 'day' ? 0xffffff : 0x9a90d8;
-    const covers = x => L.spikes.some(([, hx]) => Math.abs(x - hx - 0.3 * (hx - 640)) < 360);
+    const covers = x => (this.spikesAll || L.spikes).some(([, hx]) => Math.abs(x - hx - 0.3 * (hx - 640)) < 360);
     this.front = [];
 
     // Partículas
@@ -1049,6 +1079,8 @@ class Game extends Phaser.Scene {
     this.elapsed = 0;
     this.timerTxt = this.add.text(0, 0, '0:00.0', { fontFamily: FONT, fontSize: Math.round(UIT.hud * U), fontStyle: '700', color: CREAM })
       .setOrigin(0.5).setScrollFactor(0).setDepth(50).setShadow(0, 2, '#000', 5);
+    this.modeTxt = this.hard ? this.add.text(0, 0, 'Modo difícil', { fontFamily: FONT, fontSize: Math.round(12 * U), fontStyle: '800', color: '#ffb08f' })
+      .setOrigin(0.5, 0).setScrollFactor(0).setDepth(50).setShadow(0, 2, '#000', 4) : null;
     this.timerPlate = this.add.nineslice(0, 0, 'pill', null, 170 * PILL, 63 * PILL, 48 * PILL, 48 * PILL, 0, 0).setScale(0.62 * U / PILL).setScrollFactor(0).setDepth(49).setAlpha(0.85);
     this.levelCard = this.add.text(0, 0, L.name, { fontFamily: FONT, fontSize: Math.round(18 * U), fontStyle: '700', color: '#f3ead8' })
       .setOrigin(0.5).setScrollFactor(0).setDepth(50).setShadow(0, 2, '#000', 8).setAlpha(0);
@@ -1064,7 +1096,7 @@ class Game extends Phaser.Scene {
     if (this.sys.game.device.input.touch) this.makeTouchControls();
 
     this.lastGrounded = -1000; this.lastJumpPress = -1000; this.jumpHeld = false; this.wasGrounded = true; this.stepT = 0;
-    this.airJumpsLeft = PHYS.airJumps;
+    this.airJumpsLeft = this.maxAir;
     const onResume = () => this.input.keyboard.resetKeys();
     this.events.on('resume', onResume); this.events.once('shutdown', () => this.events.off('resume', onResume));
 
@@ -1080,7 +1112,7 @@ class Game extends Phaser.Scene {
   // con escala, giro y tono variados. Algunos quedan delante del pudú para dar profundidad. Se evitan espinas y meta.
   scatterPlants(a, b, tint) {
     const L = this.L, rnd = new Phaser.Math.RandomDataGenerator([L.name + a]);
-    const avoid = x => L.spikes.some(([, hx]) => Math.abs(x - hx) < 110) || Math.abs(x - L.goal) < 140 || L.stumps.some(([, sx]) => Math.abs(x - sx) < 70);
+    const avoid = x => (this.spikesAll || L.spikes).some(([, hx]) => Math.abs(x - hx) < 110) || Math.abs(x - L.goal) < 140 || L.stumps.some(([, sx]) => Math.abs(x - sx) < 70);
     const pick = () => { const r = rnd.frac(); return r < 0.5 ? rnd.pick(['tuft_a', 'tuft_b', 'tuft_c']) : r < 0.72 ? 'fern' : r < 0.92 ? 'bush_s' : 'bush_big'; };
     let x = a + rnd.between(30, 90);
     while (x < b - 50) {
@@ -1221,10 +1253,10 @@ class Game extends Phaser.Scene {
     const c = r.crumb; if (c.state !== 'idle') return;
     c.state = 'shake';
     playSfx(this, SFX.step, { volume: 0.5, rate: 0.7 });
-    this.tweens.add({ targets: c.img, x: c.x + 3, duration: 45, yoyo: true, repeat: 6, ease: 'Sine.inOut', onComplete: () => {
+    this.tweens.add({ targets: c.img, x: c.x + 3, duration: 45, yoyo: true, repeat: this.hard ? 3 : 6, ease: 'Sine.inOut', onComplete: () => {
       c.state = 'gone'; r.body.enable = false;
       this.tweens.add({ targets: c.img, y: c.y + 70, alpha: 0, angle: Phaser.Math.Between(-12, 12), duration: 420, ease: 'Quad.in' });
-      this.time.delayedCall(2600, () => {
+      this.time.delayedCall(this.hard ? 3600 : 2600, () => {
         c.img.setPosition(c.x, c.y - 10).setAngle(0);
         this.tweens.add({ targets: c.img, y: c.y, alpha: 1, duration: 350, ease: 'Back.out', onComplete: () => { r.body.enable = true; c.state = 'idle'; } });
       });
@@ -1293,6 +1325,7 @@ class Game extends Phaser.Scene {
     (this.front || []).forEach(o => o.setVisible(this.below === 0));
     this.levelCard.setPosition(W / 2, cy + 44 * U);
     this.timerTxt.setPosition(W / 2, cy + 1); this.timerPlate.setPosition(W / 2, cy);
+    if (this.modeTxt) this.modeTxt.setPosition(W / 2, cy + 22 * this.U);
     if (this.touchUI) {
       // zona de pulgares: izquierda = mover, derecha = saltar. En vertical van en la franja de tierra bajo el suelo
       const r = UIT.touch * U, rj = UIT.touchJump * U, mx = 22 * U + r;
@@ -1348,7 +1381,7 @@ class Game extends Phaser.Scene {
   die() {
     if (this.state !== 'play') return;
     this.state = 'dead';
-    track('death', { level: this.levelIndex, x: Math.round(this.player.x) });
+    track('death', { level: this.slot, x: Math.round(this.player.x) });
     playSfx(this, SFX.death, { volume: 0.8 });
     const p = this.player;
     p.setVelocity(-120 * (p.flipX ? -1 : 1), -600); p.body.checkCollision.none = true;
@@ -1368,20 +1401,20 @@ class Game extends Phaser.Scene {
     let done = []; try { done = JSON.parse(store('rpr-done') || '[]'); } catch (e) {}
     if (!done.includes(this.levelIndex)) { done.push(this.levelIndex); store('rpr-done', JSON.stringify(done)); }
     const secs = Math.round(this.elapsed * 10) / 10;
-    this.result = { level: this.levelIndex, maquis: this.maquis, total: this.maquiTotal, time: secs, score: calcScore(this.levelIndex, this.maquis, secs) };
-    this.result.record = Ranking.saveLocal(this.levelIndex, this.result);
+    this.result = { level: this.levelIndex, slot: this.slot, hard: this.hard, maquis: this.maquis, total: this.maquiTotal, time: secs, score: calcScore(this.levelIndex, this.maquis, secs) };
+    this.result.record = Ranking.saveLocal(this.slot, this.result);
     const before = Stars.total();
     this.result.stars = starsFor(this.result);
-    Stars.save(this.levelIndex, this.result.stars);
+    Stars.save(this.slot, this.result.stars);
     const after = Stars.total();
-    track('win', { level: this.levelIndex, t: secs, m: this.maquis, stars: this.result.stars });
+    track('win', { level: this.slot, t: secs, m: this.maquis, stars: this.result.stars });
     this.result.unlocked = GALLERY.filter(g => g.need > before && g.need <= after).map(g => g.name);
     this.time.delayedCall(900, () => this.openOverlay('win'));
   }
   openOverlay(mode) {
     if (mode === 'pause' && this.state !== 'play') return;
     if (this.scene.isActive('Overlay')) return;
-    this.scene.launch('Overlay', { mode, maquis: this.maquis, total: this.maquiTotal, level: this.levelIndex, result: this.result });
+    this.scene.launch('Overlay', { mode, maquis: this.maquis, total: this.maquiTotal, level: this.levelIndex, hard: this.hard, result: this.result });
     this.scene.pause();
   }
 
@@ -1424,7 +1457,7 @@ class Game extends Phaser.Scene {
     const jumpDown = k.space.isDown || k.up.isDown || k.w.isDown || k.z.isDown || this.touch.jump;
     // solo "blocked": los overlaps (maquis, espinas, meta) también marcan "touching" y daban saltos infinitos
     const grounded = b.blocked.down;
-    if (grounded) { this.lastGrounded = time; this.airJumpsLeft = PHYS.airJumps; }
+    if (grounded) { this.lastGrounded = time; this.airJumpsLeft = this.maxAir; }
     if (jumpDown && !this.jumpHeld) this.lastJumpPress = time;
 
     const dir = (right ? 1 : 0) - (left ? 1 : 0);
@@ -1437,12 +1470,12 @@ class Game extends Phaser.Scene {
     else vx *= 0.985;
     b.setVelocityX(Phaser.Math.Clamp(vx, -PHYS.maxRun, PHYS.maxRun));
 
-    if (time - this.lastJumpPress < PHYS.bufferMs && time - this.lastGrounded < PHYS.coyoteMs) {
+    if (time - this.lastJumpPress < PHYS.bufferMs && time - this.lastGrounded < this.coyote) {
       b.setVelocityY(-PHYS.jumpVel); this.lastJumpPress = -1000; this.lastGrounded = -1000;
       playSfx(this, SFX.jump, { volume: 0.55 });
       this.dust.explode(6, p.x, p.y + 88);
-    } else if (jumpDown && !this.jumpHeld && !grounded && time - this.lastGrounded >= PHYS.coyoteMs && this.airJumpsLeft > 0) {
-      this.airJumpsLeft--; b.setVelocityY(-PHYS.airJumpVel); this.lastJumpPress = -1000;
+    } else if (jumpDown && !this.jumpHeld && !grounded && time - this.lastGrounded >= this.coyote && this.airJumpsLeft > 0) {
+      this.airJumpsLeft--; b.setVelocityY(-this.airVel); this.lastJumpPress = -1000;
       playSfx(this, 'jump2', { volume: 0.5, rate: 1.2 });
       this.ring.setPosition(p.x, p.y + 70).setScale(0.3).setAlpha(0.9);
       this.tweens.add({ targets: this.ring, scale: 1.3, alpha: 0, duration: 320, ease: 'Cubic.out' });
@@ -1644,11 +1677,11 @@ class Overlay extends Phaser.Scene {
     const { x, y } = this.rankSlot;
     const send = (name, form) => {
       if (form) { form.busy(true); form.msg('Guardando…'); } else this.rankStatus('Guardando en el ranking…');
-      Ranking.submit({ level: res.level, name, maquis: res.maquis, time: res.time }).then(r => {
+      Ranking.submit({ level: res.slot ?? res.level, name, maquis: res.maquis, time: res.time }).then(r => {
         store('rpr-name', name);
         if (form) form.remove();
         if (this.closing || !this.scene.isActive()) return;
-        track('rank', { level: res.level });
+        track('rank', { level: res.slot ?? res.level });
         this.rankResult(r, name);
       }).catch(() => {
         if (form) { form.busy(false); form.msg('No se pudo guardar. Intenta de nuevo.'); return; }
@@ -1704,8 +1737,8 @@ class Overlay extends Phaser.Scene {
       if (id === 'resume') { this.scene.resume('Game'); this.scene.stop(); return; }
       this.scene.stop('Game');
       if (id === 'exit') this.scene.start('Menu');
-      else if (id === 'ranking') this.scene.start('Menu', { view: 'ranking', level: lvl });
-      else this.scene.start('Game', { level: id === 'next' ? lvl + 1 : lvl });
+      else if (id === 'ranking') this.scene.start('Menu', { view: 'ranking', level: slotOf(lvl, this.data_.hard) });
+      else this.scene.start('Game', { level: id === 'next' ? lvl + 1 : lvl, hard: !!this.data_.hard });
     };
     this.group.done = true; this.group.outro();
     this.tweens.add({ targets: [this.board, ...this.items], alpha: 0, duration: 200 });
