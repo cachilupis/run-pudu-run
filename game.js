@@ -52,8 +52,11 @@ const LEVELS = [
     bg: [['w1_far', 0.02], ['b2_clouds', 0.04, 7], ['w1_mount', 0.12], ['w1_trees', 0.3], ['w1_near', 0.55]],
     rays: { layer: 'w1_mount', peaks: [940, 2900], y: 190, flips: [false, true], boost: 1.7 },
     ground: [[0,1450],[1700,2750],[3020,3560],[4000,5050],[5420,7400]],
-    islands: [[1575,450],[2885,440],[5235,420]],
-    blocks: [['a',2450,400],['b',4880,390],['c',6230,330]],
+    islands: [[1575,450],[2885,440]],
+    blocks: [['a',2450,400],['c',6230,330]],
+    // plataformas móviles: [x, y, amplitud x, amplitud y, periodo ms] · se desmoronan: [bloque, x, y]
+    movers: [[5235,420,95,0,3400]],
+    crumbles: [['b',4880,390]],
     pillars: [[3790,470]],
     stumps: [[0.75,980],[0.9,2150],[1.1,4380],[0.9,6050],[0.75,6420]],
     spikes: [['spikes_a',1200],['spike_c',2580],['spikes_b',3300],['spikes_a',4640],['spike_d',5700],['spikes_b',6880]],
@@ -72,8 +75,10 @@ const LEVELS = [
     bg: [['b2_clouds', 0.03, 9], ['b2_mount', 0.08], ['b2_cliff', 0.18], ['b2_trunk', 0.3], ['b2_tree', 0.5]],
     rays: { layer: 'b2_mount', peaks: [830, 3010], y: 300, flips: [false, true], boost: 1.25 },
     ground: [[0,1200],[1500,2400],[2800,3300],[3900,4800],[5200,5900],[6400,7800]],
-    islands: [[1350,440],[5000,430]],
-    blocks: [['a',2600,410],['c',3720,380],['b',6280,380]],
+    islands: [],
+    blocks: [['c',3720,380]],
+    movers: [[1350,440,0,70,3000],[5000,430,120,0,3600]],
+    crumbles: [['a',2600,410],['b',6280,380]],
     pillars: [[3480,470],[6080,460]],
     stumps: [[0.8,700],[1.0,2000],[0.9,4300],[1.1,6900]],
     spikes: [['spikes_a',450],['spike_c',1750],['spikes_b',3100],['spikes_a',4550],['spike_d',5500],['spikes_b',7250]],
@@ -93,8 +98,10 @@ const LEVELS = [
     tint: 0xa3a6e6, playerTint: 0xd6d6ff,
     bg: [['w2_far', 0.03], ['w2_mid', 0.1], ['w2_rays', 0.1], ['w2_near', 0.22], ['w2_front', 0.4]],
     ground: [[0,1300],[1650,2300],[2900,3500],[4300,5000],[5600,6300],[6900,8200]],
-    islands: [[1475,430],[3900,330],[5150,450],[6720,400]],
-    blocks: [['a',2480,420],['c',2720,360],['b',5420,380]],
+    islands: [[5150,450]],
+    blocks: [],
+    movers: [[1475,430,110,0,3200],[3900,330,0,80,2800],[6720,400,130,0,3000]],
+    crumbles: [['a',2480,420],['c',2720,360],['b',5420,380]],
     pillars: [[3700,480],[4100,440],[6480,470]],
     stumps: [[0.8,700],[1.0,2140],[0.85,4700],[1.1,7300]],
     spikes: [['spikes_b',1000],['spikes_a',1840],['spike_c',3200],['spikes_a',4480],['spikes_b',5900],['spikes_a',7600]],
@@ -261,7 +268,7 @@ function nameForm(scene, x, y, { label = 'Tu nombre para el ranking', onSave, on
 }
 // ---------- Estrellas (maquis dorados) por nivel ----------
 // ★ terminar · ★ al menos 85% de los maquis · ★ bajo el tiempo objetivo
-const STAR_T = [32, 34, 36];
+const STAR_T = [33, 36, 39];
 const STAR_PCT = 0.85;
 function starsFor(r) { return 1 + (r.maquis >= Math.ceil(r.total * STAR_PCT) ? 1 : 0) + (r.time <= STAR_T[r.level] ? 1 : 0); }
 const Stars = {
@@ -946,6 +953,25 @@ class Game extends Phaser.Scene {
     });
     this.oneway.getChildren().forEach(r => { const c = r.body.checkCollision; c.down = c.left = c.right = false; });
 
+    // Plataformas móviles (isla): cuerpo inamovible que se desplaza; el pudú se mueve con ella al estar encima
+    this.movers = this.physics.add.group({ allowGravity: false, immovable: true });
+    this.moverList = (L.movers || []).map(([x, y, ax, ay, ms], i) => {
+      const img = tint(this.add.image(x, y, 'island').setOrigin(0.5, 0).setDepth(14));
+      const r = this.add.rectangle(x, y + 19, 216, 18).setVisible(false);
+      this.movers.add(r);
+      r.body.setAllowGravity(false).setImmovable(true);
+      const c = r.body.checkCollision; c.down = c.left = c.right = false;
+      return { r, img, x, y, ax, ay, ms, ph: i * 1.7 };
+    });
+    // Bloques que se desmoronan: tiemblan al pisarlos, caen y reaparecen
+    this.crumbles = this.physics.add.staticGroup();
+    (L.crumbles || []).forEach(([k, x, y]) => {
+      const img = tint(this.add.image(x, y, 'block_' + k).setOrigin(0.5, 0).setDepth(14)).setTint(L.tint ? 0xb9a7c9 : 0xe0c9a6);
+      const r = body(this.crumbles, x - 52, y + 8, 104, 18);
+      const c = r.body.checkCollision; c.down = c.left = c.right = false;
+      r.crumb = { img, x, y, state: 'idle' };
+    });
+
     // Espinas
     L.spikes.forEach(([k, x]) => {
       const img = this.add.image(x, GY + 6, k).setOrigin(0.5, 1).setScale(1.1).setDepth(13);
@@ -990,6 +1016,8 @@ class Game extends Phaser.Scene {
     p.setCollideWorldBounds(true); p.play('idle');
     this.physics.add.collider(p, this.solids);
     this.physics.add.collider(p, this.oneway);
+    this.physics.add.collider(p, this.movers);
+    this.physics.add.collider(p, this.crumbles, (pl, r) => { if (pl.body.blocked.down || pl.body.touching.down) this.crumble(r); });
     this.physics.add.overlap(p, this.hazards, () => this.die());
     this.physics.add.overlap(p, this.maquiGroup, (pl, m) => this.collect(m));
     this.physics.add.overlap(p, this.goal, () => this.win());
@@ -1189,6 +1217,30 @@ class Game extends Phaser.Scene {
       const sz = computeSize(); window.RPR_SIZE = sz; this.scale.setGameSize(sz.W, sz.H);
     }
   }
+  crumble(r) {
+    const c = r.crumb; if (c.state !== 'idle') return;
+    c.state = 'shake';
+    playSfx(this, SFX.step, { volume: 0.5, rate: 0.7 });
+    this.tweens.add({ targets: c.img, x: c.x + 3, duration: 45, yoyo: true, repeat: 6, ease: 'Sine.inOut', onComplete: () => {
+      c.state = 'gone'; r.body.enable = false;
+      this.tweens.add({ targets: c.img, y: c.y + 70, alpha: 0, angle: Phaser.Math.Between(-12, 12), duration: 420, ease: 'Quad.in' });
+      this.time.delayedCall(2600, () => {
+        c.img.setPosition(c.x, c.y - 10).setAngle(0);
+        this.tweens.add({ targets: c.img, y: c.y, alpha: 1, duration: 350, ease: 'Back.out', onComplete: () => { r.body.enable = true; c.state = 'idle'; } });
+      });
+    } });
+  }
+  moveMovers(time, dt) {
+    if (!this.moverList || !this.moverList.length) return;
+    const s = Math.max(dt, 1) / 1000;
+    for (const m of this.moverList) {
+      const a = (time / m.ms) * Math.PI * 2 + m.ph;
+      const tx = m.x + m.ax * Math.sin(a), ty = m.y + m.ay * Math.sin(a);
+      const b = m.r.body;
+      b.setVelocity((tx - b.center.x) / s, (ty + 19 - b.center.y) / s);
+      m.img.setPosition(tx, ty);   // el cuerpo llega a esta posición en el paso de física de este cuadro
+    }
+  }
   // Cámara: zoom R con origen arriba-izquierda; todo se trabaja en coordenadas lógicas (vw × vh).
   get vw() { return view(this).W; }
   get vh() { return view(this).H; }
@@ -1334,6 +1386,7 @@ class Game extends Phaser.Scene {
   }
 
   update(time, dt) {
+    this.moveMovers(time, dt);
     this.followCam(false, Math.min(dt, 50));
     this.watchFps(dt);
     const cam = this.cameras.main;
