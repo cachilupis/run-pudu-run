@@ -19,7 +19,7 @@ function computeSize() {
 }
 // Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
 // Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
-const ASSET_V = '?v=20261202a';
+const ASSET_V = '?v=20261202b';
 // Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
 const DEPTH_FX = !/[?&]noprof\b/.test(location.search);
 const HI = 2;
@@ -1021,18 +1021,21 @@ class Game extends Phaser.Scene {
     this.rootDefs = [];
     L.islands.forEach(([x, y]) => {
       tint(this.add.image(x, y, 'island').setOrigin(0.5, 0).setDepth(14));
+      this.platPlants(x, y, 230);
       body(this.oneway, x - 108, y + 10, 216, 18);
       for (let i = 0; i < 6; i++) this.rootDefs.push({ x: x - 60 + i * 24 + ((i * 13) % 9), y: y + 108 - Math.abs(i - 2.5) * 12, len: 30 + ((i * 37) % 45), ph: i * 1.3 });
     });
     // Columnas que salen del precipicio
     L.pillars.forEach(([x, y]) => {
       tint(this.add.image(x, y, 'pillar').setOrigin(0.5, 0).setDepth(14));
+      this.platPlants(x, y, 118);
       tint(this.add.tileSprite(x, y + 376, 126, DEEP - y, 'pillar_ext').setOrigin(0.5, 0).setDepth(14));
       body(this.oneway, x - 54, y + 12, 108, 18);
     });
     // Bloques flotantes pequeños (sólidos)
     L.blocks.forEach(([k, x, y]) => {
       tint(this.add.image(x, y, 'block_' + k).setOrigin(0.5, 0).setDepth(14));
+      this.platPlants(x, y, 110);
       body(this.oneway, x - 52, y + 8, 104, 18);   // se atraviesan desde abajo: sin golpes de cabeza
     });
     this.oneway.getChildren().forEach(r => { const c = r.body.checkCollision; c.down = c.left = c.right = false; });
@@ -1045,7 +1048,7 @@ class Game extends Phaser.Scene {
       this.movers.add(r);
       r.body.setAllowGravity(false).setImmovable(true);
       const c = r.body.checkCollision; c.down = c.left = c.right = false;
-      return { r, img, x, y, ax, ay, ms: this.hard ? ms * 0.7 : ms, ph: i * 1.7 };
+      return { r, img, x, y, ax, ay, ms: this.hard ? ms * 0.7 : ms, ph: i * 1.7, plants: this.platPlants(x, y, 230) };
     });
     // Bloques que se desmoronan: tiemblan al pisarlos, caen y reaparecen
     this.crumbles = this.physics.add.staticGroup();
@@ -1199,6 +1202,29 @@ class Game extends Phaser.Scene {
       }
       x += rnd.between(60, 190);
     }
+  }
+
+  // Vegetación sobre plataformas flotantes: rompe el borde recto y asienta al pudú.
+  // Detrás: helecho y matas; delante: matas bajas solo en los bordes (nunca tapan donde se pisa).
+  platPlants(x, y, w) {
+    const L = this.L, rnd = new Phaser.Math.RandomDataGenerator([L.name + 'pp' + x + '_' + y]), out = [], half = w / 2;
+    const frontTint = L.tint ? (L.mood === 'rain' ? 0x7f8f9e : 0x7d78b8) : 0xb9cbc4;
+    const tuft = () => rnd.pick(['tuft_a', 'tuft_b', 'tuft_c']);
+    const add = (k, dx, sc, front) => {
+      const dy = rnd.between(7, 12);
+      const img = this.add.image(x + dx, y + dy, k).setOrigin(0.5, 1).setScale(sc).setFlipX(rnd.frac() < 0.5)
+        .setAngle(rnd.realInRange(-5, 5)).setDepth(front ? 21 : 14.5);
+      if (front) img.setTint(frontTint); else if (L.tint) img.setTint(L.tint); else if (rnd.frac() < 0.5) img.setTint(rnd.pick([0xdfe9dc, 0xc6d8cf]));
+      this.tweens.add({ targets: img, angle: img.angle + rnd.realInRange(1.5, 3), duration: rnd.between(1800, 3200), yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      out.push({ img, dx, dy });
+    };
+    const side = rnd.frac() < 0.5 ? -1 : 1;
+    if (w > 180) { add('fern', side * half * rnd.realInRange(0.5, 0.7), rnd.realInRange(0.5, 0.62), false); add('bush_s', -side * half * rnd.realInRange(0.55, 0.75), rnd.realInRange(0.6, 0.75), false); }
+    else add(rnd.frac() < 0.5 ? 'fern' : 'bush_s', side * half * 0.5, w > 115 ? 0.42 : 0.38, false);
+    for (let i = 0, n = w > 180 ? 4 : 2; i < n; i++) add(tuft(), rnd.realInRange(-half * 0.85, half * 0.85), rnd.realInRange(1.1, 1.6), false);
+    add(tuft(), -half * rnd.realInRange(0.72, 0.92), rnd.realInRange(1.1, 1.45), true);
+    add(tuft(), half * rnd.realInRange(0.72, 0.92), rnd.realInRange(1.1, 1.45), true);
+    return out;
   }
 
   // Textura de neblina: manchas suaves repetibles en horizontal (se genera una vez)
@@ -1365,11 +1391,13 @@ class Game extends Phaser.Scene {
     if (!this.moverList || !this.moverList.length) return;
     const s = Math.max(dt, 1) / 1000;
     for (const m of this.moverList) {
+      // la imagen se dibuja donde quedó el cuerpo tras la física (igual que el pudú): sin desfase ni temblor
+      const bx = m.r.body.center.x, by = m.r.body.center.y - 19;
+      m.img.setPosition(bx, by); m.plants.forEach(q => q.img.setPosition(bx + q.dx, by + q.dy));
       const a = (time / m.ms) * Math.PI * 2 + m.ph;
       const tx = m.x + m.ax * Math.sin(a), ty = m.y + m.ay * Math.sin(a);
       const b = m.r.body;
       b.setVelocity((tx - b.center.x) / s, (ty + 19 - b.center.y) / s);
-      m.img.setPosition(tx, ty);   // el cuerpo llega a esta posición en el paso de física de este cuadro
     }
   }
   // Cámara: zoom R con origen arriba-izquierda; todo se trabaja en coordenadas lógicas (vw × vh).
