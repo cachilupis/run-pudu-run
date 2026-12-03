@@ -48,8 +48,8 @@
   <div id="app"><div class="msg">Cargando…</div></div>
 </main>
 <script>
-const LV = ['Nivel 1 · Bosque', 'Nivel 2 · Cordillera', 'Nivel 3 · Bosque nocturno', 'Nivel 1 · Difícil', 'Nivel 2 · Difícil', 'Nivel 3 · Difícil'];
-const WIDTH = [7400, 7800, 8200, 7400, 7800, 8200];
+const LV = ['Nivel 1 · Bosque', 'Nivel 2 · Cordillera', 'Nivel 3 · Bosque nocturno', 'Nivel 1 · Difícil', 'Nivel 2 · Difícil', 'Nivel 3 · Difícil', 'Nivel 4 · Orilla', 'Nivel 4 · Difícil'];
+const WIDTH = [7400, 7800, 8200, 7400, 7800, 8200, 7800, 7800];
 const N = v => (v || 0).toLocaleString('es-CL');
 const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
 const fmt = s => s == null ? '—' : Math.floor(s / 60) + ':' + String((s % 60).toFixed(1)).padStart(4, '0');

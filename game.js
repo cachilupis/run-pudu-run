@@ -19,7 +19,7 @@ function computeSize() {
 }
 // Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
 // Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
-const ASSET_V = '?v=20261202d';
+const ASSET_V = '?v=20261203a';
 // Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
 const DEPTH_FX = !/[?&]noprof\b/.test(location.search);
 const HI = 2;
@@ -117,8 +117,8 @@ const LEVELS = [
     },
   },
   {
-    // En vista previa (?lluvia): orilla del lago bajo la lluvia, tono frío, neblina densa y música "Orilla"
-    name: 'Nivel 4 · Orilla', preview: true, card: 0, music: 'm_orilla', amb: 'amb_rain', mood: 'rain', width: 7800, sky: [0x5a7180, 0x7d929d], skyFill: true,
+    // Orilla del lago bajo la lluvia, tono frío, neblina densa y música "Orilla"
+    name: 'Nivel 4 · Orilla', card: 0, music: 'm_orilla', amb: 'amb_rain', mood: 'rain', width: 7800, sky: [0x5a7180, 0x7d929d], skyFill: true,
     tint: 0xbfcad6, bgTint: 0xaebdca, playerTint: 0xe6edf5,
     bg: [['w1_far', 0.02], ['b2_clouds', 0.05, 14], ['w1_mount', 0.12], ['w1_trees', 0.3], ['w1_near', 0.55]],
     ground: [[0,1300],[1650,2500],[2900,3500],[4100,4900],[5300,6000],[6500,7800]],
@@ -142,7 +142,7 @@ const LEVELS = [
   },
 ];
 const PREVIEW = /[?&]lluvia\b/.test(location.search);
-const VEG = /[?&]veg\b/.test(location.search);   // vista previa: suelo con más vegetación
+const VEG = true;   // suelo frondoso (antes vista previa ?veg)
 const PLAY = LEVELS.filter(l => !l.preview || PREVIEW).length;   // niveles visibles en el menú
 const PUB = LEVELS.filter(l => !l.preview).length;               // niveles con ranking/estrellas oficiales
 
@@ -516,7 +516,7 @@ class Preload extends Phaser.Scene {
     ['g_mid','g_edgeL','g_edgeR','g_mid_ext','g_edgeL_ext','g_edgeR_ext','pillar','pillar_ext','island','block_a','block_b','block_c',
      'stump','fern','bush_big','bush_s','tuft_a','tuft_b','tuft_c','spikes_a','spikes_b','spike_c','spike_d',
      'pill','maqui','defeat_frame','rays_a','rays_b',
-     'cover_shadow','maqui_gold','soft_bush',
+     'cover_shadow','maqui_gold','soft_bush','soft_fern','fg_fern','fg_bush',
      'fgx_vine','fgx_vine2','fgx_trees','fol_0396','fol_0397','fol_0398','fol_0399','fol_0400','fol_0401']
       .forEach(k => this.load.image(k, A + k + '.png' + V));
     ['card_L0', 'card_L1', 'card_L2'].forEach(k => this.load.image(k, A + k + '.jpg' + V));
@@ -724,7 +724,9 @@ class Menu extends Phaser.Scene {
       }
     });
     const info = hard ? 'Más espinas · doble salto débil · plataformas rápidas' : `Estrellas: ${Stars.total()} / ${MAX_STARS()}`;
-    const tot = this.add.text(this.colX, this.btnY + (n + 2) * this.gap - 6 * U, info,
+    const ty = this.btnY + (n + 2) * this.gap - 6 * U;
+    if (ty > view(this).H - 16 * U) return;   // sin espacio (pantallas bajas): no se muestra cortado
+    const tot = this.add.text(this.colX, ty, info,
       { fontFamily: FONT, fontSize: Math.round(14 * U), fontStyle: '700', color: hard ? '#ffb08f' : '#9fc7b8' }).setOrigin(0.5).setAlpha(0);
     this.tweens.add({ targets: tot, alpha: 0.95, duration: 400, delay: 350 }); this.panel.push(tot);
   }
@@ -986,11 +988,25 @@ class Game extends Phaser.Scene {
     const tint = o => { if (L.tint) o.setTint(L.tint); return o; };
 
     // Precipicios: el hueco se oscurece hacia abajo
-    const pits = this.add.graphics().setDepth(10);
+    // (sombra con bordes difuminados en todas direcciones: sin el rectángulo visible entre bordes irregulares)
+    if (!this.textures.exists('pitShade')) {
+      // tamaños que no son potencia de 2: WebGL no repite la textura y no aparece una línea en el borde superior
+      const mk = (key, TW, TH, alphaAt) => {
+        const t = this.textures.createCanvas(key, TW, TH), c = t.getContext(), id = c.createImageData(TW, TH);
+        for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) {
+          const h = Math.min(1, Math.min(x, TW - 1 - x) / 40), i = (y * TW + x) * 4;
+          id.data[i] = 1; id.data[i + 1] = 6; id.data[i + 2] = 8; id.data[i + 3] = Math.round(alphaAt(y) * h * h * (3 - 2 * h) * 255);
+        }
+        c.putImageData(id, 0, 0); t.refresh();
+      };
+      mk('pitShade', 126, 250, y => Math.pow(Math.min(1, Math.max(0, (y - 10) / 196)), 1.4));
+      mk('pitDeep', 126, 6, () => 1);
+    }
     L.ground.forEach(([, b], i) => {
       const nx = L.ground[i + 1]; if (!nx) return;
-      pits.fillGradientStyle(0x0a1f22, 0x0a1f22, 0x010404, 0x010404, 0.15, 0.15, 1, 1);
-      pits.fillRect(b - 20, GY + 20, nx[0] - b + 40, 420); pits.fillStyle(0x010404, 1).fillRect(b - 20, GY + 440, nx[0] - b + 40, DEEP);
+      const w = nx[0] - b + 160;
+      this.add.image(b - 80, GY - 10, 'pitShade').setOrigin(0).setDisplaySize(w, 520).setDepth(10);
+      this.add.image(b - 80, GY + 506, 'pitDeep').setOrigin(0).setDisplaySize(w, DEEP).setDepth(10);
     });
 
     // Suelo: tramo central repetible + bordes con su forma natural
@@ -1012,8 +1028,9 @@ class Game extends Phaser.Scene {
     // Tocones (sólidos)
     L.stumps.forEach(([s, x]) => {
       const img = tint(this.add.image(x, GY + 8, 'stump').setOrigin(0.5, 1).setScale(s).setDepth(13));
-      const w = img.displayWidth * 0.6, top = img.y - img.displayHeight * 0.86;
-      body(this.solids, x - w / 2 + img.displayWidth * 0.1, top, w, GY - top + 10);
+      // el cuerpo cubre todo el ancho visible del tronco: el pudú choca justo con el borde dibujado
+      const dw = img.displayWidth, top = img.y - img.displayHeight * 0.88;
+      body(this.solids, x - dw * 0.43, top, dw * 0.84, GY - top + 10);
     });
 
     // Islas flotantes (se atraviesan desde abajo) con raíces colgantes
@@ -1074,6 +1091,7 @@ class Game extends Phaser.Scene {
     }
     this.spikesAll = spikes;
     L.ground.forEach(([a, b]) => this.scatterPlants(a, b));   // después de las espinas: la vegetación las respeta
+    this.frontPlants();
     spikes.forEach(([k, x]) => {
       const img = this.add.image(x, GY + 6, k).setOrigin(0.5, 1).setScale(1.1).setDepth(13);
       if (L.tint) img.setTint(L.mood === 'rain' ? 0xc3cdd6 : 0xc9a9d8);
@@ -1229,6 +1247,27 @@ class Game extends Phaser.Scene {
       if (avoid(x)) continue;
       const k = rnd.pick(['fern', 'bush_big', 'soft_bush', 'fern', 'bush_s']);
       put(k, x, k === 'bush_s' ? rnd.realInRange(1.1, 1.5) : rnd.realInRange(0.85, 1.3), false, k === 'fern').setDepth(12.2).setY(GY + rnd.between(14, 26));
+    }
+  }
+
+  // Primer plano sobre el pudú: helechos y arbustos oscuros algo desenfocados que nacen delante del borde del terreno
+  // y lo tapan en parte al pasar. Espaciados de forma irregular; nunca delante de espinas, tocones ni la meta.
+  frontPlants() {
+    const L = this.L, rnd = new Phaser.Math.RandomDataGenerator([L.name + 'front']);
+    const dark = L.mood === 'night' ? 0x2a2a52 : L.mood === 'rain' ? 0x26343e : 0x1d3530;
+    const bad = x => (this.spikesAll || L.spikes).some(([, hx]) => Math.abs(x - hx) < 170) || L.stumps.some(([, sx]) => Math.abs(x - sx) < 130)
+      || Math.abs(x - L.goal) < 260 || x < 380;
+    const onGround = x => L.ground.some(([a, b]) => x > a + 60 && x < b - 60);
+    for (let x = rnd.between(500, 900); x < L.width - 200; x += rnd.between(420, 980)) {
+      if (bad(x) || !onGround(x)) continue;
+      const n = rnd.frac() < 0.45 ? 2 : 1;
+      for (let i = 0; i < n; i++) {
+        const k = rnd.pick(['fg_fern', 'fern', 'fg_fern', 'soft_fern', 'fern']);
+        const sc = k === 'fern' ? rnd.realInRange(1.6, 2.1) : k === 'soft_fern' ? rnd.realInRange(1.5, 2.0) : rnd.realInRange(1.4, 1.9);
+        const img = this.add.image(x + i * rnd.between(60, 120), GY + rnd.between(70, 110), k).setOrigin(0.5, 1).setScale(sc)
+          .setFlipX(rnd.frac() < 0.5).setDepth(23).setTint(dark).setAlpha(k.startsWith('fg_') ? 0.92 : 0.95);
+        this.tweens.add({ targets: img, angle: rnd.realInRange(-2.5, 2.5), duration: rnd.between(2200, 3600), yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      }
     }
   }
 
@@ -1436,6 +1475,19 @@ class Game extends Phaser.Scene {
       });
     } });
   }
+  rideMover() {
+    const b = this.player.body;
+    if (!this.moverList || b.velocity.y < -60 || this.state !== 'play') return false;
+    for (const m of this.moverList) {
+      const r = m.r.body;
+      if (b.right > r.left + 6 && b.left < r.right - 6 && b.bottom > r.top - 12 && b.bottom < r.top + 16) {
+        const d = r.top - b.bottom; this.player.y += d; b.y += d;
+        if (b.velocity.y > r.velocity.y) b.velocity.y = r.velocity.y;
+        return true;
+      }
+    }
+    return false;
+  }
   moveMovers(time, dt) {
     if (!this.moverList || !this.moverList.length) return;
     const s = Math.max(dt, 1) / 1000;
@@ -1639,7 +1691,9 @@ class Game extends Phaser.Scene {
     const right = k.right.isDown || k.d.isDown || this.touch.right;
     const jumpDown = k.space.isDown || k.up.isDown || k.w.isDown || k.z.isDown || this.touch.jump;
     // solo "blocked": los overlaps (maquis, espinas, meta) también marcan "touching" y daban saltos infinitos
-    const grounded = b.blocked.down;
+    // sobre una plataforma móvil el pudú queda pegado a su superficie (antes perdía el contacto
+    // un cuadro sí y otro no al bajar la plataforma, y la animación "saltaba")
+    const grounded = b.blocked.down || this.rideMover();
     if (grounded) { this.lastGrounded = time; this.airJumpsLeft = this.maxAir; }
     if (jumpDown && !this.jumpHeld) this.lastJumpPress = time;
 
@@ -1668,10 +1722,14 @@ class Game extends Phaser.Scene {
     if (!jumpDown && this.jumpHeld && b.velocity.y < -200) b.setVelocityY(b.velocity.y * PHYS.jumpCut);
     this.jumpHeld = jumpDown;
 
-    if (grounded && !this.wasGrounded) { this.dust.explode(8, p.x, p.y + 90); playSfx(this, SFX.step, { volume: 0.5 }); }
+    // aterrizaje real solo si estuvo en el aire un rato (evita polvo y sonido por micro-separaciones)
+    if (grounded && !this.wasGrounded && time - (this.airSince || 0) > 120) { this.dust.explode(8, p.x, p.y + 90); playSfx(this, SFX.step, { volume: 0.5 }); }
+    if (!grounded && this.wasGrounded) this.airSince = time;
     this.wasGrounded = grounded;
+    // la animación de aire solo entra tras ~90 ms sin suelo o al saltar: correr por bordes y plataformas no parpadea
+    const airAnim = !grounded && (b.velocity.y < -150 || time - this.lastGrounded > 90);
 
-    if (!grounded) p.play(b.velocity.y < 0 ? 'jump' : 'fall', true);
+    if (airAnim) p.play(b.velocity.y < 0 ? 'jump' : 'fall', true);
     else if (Math.abs(b.velocity.x) > 40) {
       p.play('run', true);
       p.anims.timeScale = Phaser.Math.Clamp(Math.abs(b.velocity.x) / PHYS.maxRun, 0.55, 1);
