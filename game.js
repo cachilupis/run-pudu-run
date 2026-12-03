@@ -19,7 +19,7 @@ function computeSize() {
 }
 // Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
 // Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
-const ASSET_V = '?v=20261203c';
+const ASSET_V = '?v=20261203d';
 // Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
 const DEPTH_FX = !/[?&]noprof\b/.test(location.search);
 const HI = 2;
@@ -541,7 +541,7 @@ class Preload extends Phaser.Scene {
      'stump','fern','bush_big','bush_s','tuft_a','tuft_b','tuft_c','spikes_a','spikes_b','spike_c','spike_d',
      'pill','maqui','defeat_frame','rays_a','rays_b',
      'cover_shadow','maqui_gold','soft_bush','soft_fern',
-     'fgx_vine','fgx_vine2','fgx_trees','fol_0396','fol_0397','fol_0398','fol_0399','fol_0400','fol_0401']
+     'fgx_vine','fgx_vine2','fgx_trees','fgx_trees_p','fol_0396','fol_0397','fol_0398','fol_0399','fol_0400','fol_0401']
       .forEach(k => this.load.image(k, A + k + '.png' + V));
     ['card_L0', 'card_L1', 'card_L2'].forEach(k => this.load.image(k, A + k + '.jpg' + V));
     GALLERY.forEach(g => this.load.image('thumb_' + g.id, A + 'descargas/thumb_' + g.id + '.webp' + V));
@@ -1562,8 +1562,16 @@ class Game extends Phaser.Scene {
     (this.fgDeep || []).forEach(o => {
       if (!o.kind) return o.setY(camY + H + o.yo);
       if (o.kind !== 'fgx_trees') return o.setScale(o.sc0).setY(camY - 14 + o.drop);
-      if (o.kind === 'fgx_trees') {   // troncos de arriba abajo: solo si la pantalla es horizontal
-        o.setVisible(W > H * 1.2); o.setScale(Math.max(o.sc0, (H + 70) / 564)); return o.setY(camY + H + 24);
+      if (o.kind === 'fgx_trees') {
+        if (W > H * 1.2) {   // horizontal: troncos de arriba abajo
+          if (o.texture.key !== 'fgx_trees') o.setTexture('fgx_trees');
+          o.setScale(Math.max(o.sc0, (H + 70) / 564)); return o.setY(camY + H + 24);
+        }
+        // vertical: troncos que nacen abajo y se pierden en la neblina hacia arriba (sin corte visible),
+        // a la altura de la acción, no pegados al borde superior de la pantalla
+        if (o.texture.key !== 'fgx_trees_p') o.setTexture('fgx_trees_p');
+        const bottom = camY + H + 24;
+        o.setScale(Phaser.Math.Clamp((bottom - (GY - 520)) / 584, 1, 1.8)); return o.setY(bottom);
       }
       // tocón y matorral: asoman como máximo ~150 px sobre el suelo y su base queda bajo el borde de la pantalla
       o.setScale(o.sc0);
