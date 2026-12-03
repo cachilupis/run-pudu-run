@@ -19,7 +19,7 @@ function computeSize() {
 }
 // Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
 // Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
-const ASSET_V = '?v=20261203b';
+const ASSET_V = '?v=20261203c';
 // Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
 const DEPTH_FX = !/[?&]noprof\b/.test(location.search);
 const HI = 2;
@@ -151,10 +151,24 @@ function store(k, v) { try { if (v === undefined) return localStorage.getItem(k)
 function playSfx(scene, key, cfg = {}) { if (scene.registry.get('muted')) return; if (Array.isArray(key)) key = Phaser.Utils.Array.GetRandom(key); try { scene.sound.play(key, cfg); } catch (e) {} }
 const SFX = { jump: ['jump1', 'jump2', 'jump3'], step: ['step', 'step2', 'step3'], death: ['death', 'death2'] };
 // La música entra de a poco: primero el ambiente (aves / río) y luego la música sube en ~5 s
-function fadeIn(scene, snd, to, ms, delay = 0) {
-  snd.setVolume(0); snd.play();
-  scene.tweens.add({ targets: snd, volume: to, duration: ms, delay, ease: 'Sine.inOut' });
+// Fundidos de volumen con temporizador propio (no dependen de la escena): si la escena cambia a mitad
+// del fundido, la música no queda congelada en silencio ni se superponen dos temas.
+function fadeVol(snd, to, ms, delay = 0, done) {
+  if (!snd) return;
+  clearInterval(snd._fade);
+  const from = snd.volume, t0 = performance.now() + delay;
+  snd._fade = setInterval(() => {
+    if (!snd.manager) return clearInterval(snd._fade);
+    const k = Math.min(1, Math.max(0, (performance.now() - t0) / Math.max(1, ms)));
+    snd.setVolume(from + (to - from) * (0.5 - Math.cos(Math.PI * k) / 2));
+    if (k >= 1) { clearInterval(snd._fade); if (done) done(); }
+  }, 30);
 }
+function fadeIn(scene, snd, to, ms, delay = 0) {
+  snd.setVolume(0); snd.play(); snd._to = to;
+  fadeVol(snd, to, ms, delay);
+}
+const fadeOutRemove = (scene, key, ms) => { const o = scene.sound.get(key); if (o) fadeVol(o, 0, ms, 0, () => scene.sound.removeByKey(key)); };
 // Música de Martín Pizarro. Se carga al necesitarla (no retrasa el inicio) y cada tema tiene su volumen.
 const MUSIC_VOL = { m_main: 0.36, m_tiempo: 0.42, m_orilla: 0.46 };
 function loadAudio(scene, keys, done) {
@@ -171,22 +185,28 @@ function startMusic(scene, key, amb = 'birds', fade = 5000) {
   }
   scene.registry.set('pendingMusic', key);
   const play = () => {
-    if (scene.registry.get('muted')) return;
+    if (scene.registry.get('muted') || scene.registry.get('pendingMusic') !== key) return;   // solo el último tema pedido
     const curA = scene.registry.get('ambKey');
     if (curA !== amb || !scene.sound.get(amb)) {
-      if (curA) scene.sound.removeByKey(curA);
+      if (curA) fadeOutRemove(scene, curA, 600);
       fadeIn(scene, scene.sound.add(amb, { loop: true }), ({ birds: 0.3, amb3: 0.28, amb1: 0.35, river: 0.16, amb_rain: 0.42 })[amb] || 0.25, 1500);
       scene.registry.set('ambKey', amb);
     }
     const cur = scene.registry.get('musicKey');
     if (!key) {   // sin música (menú): solo ambiente
-      if (cur) { const old = scene.sound.get(cur); if (old) scene.tweens.add({ targets: old, volume: 0, duration: 800, onComplete: () => scene.sound.removeByKey(cur) }); scene.registry.set('musicKey', null); }
+      if (cur) { fadeOutRemove(scene, cur, 800); scene.registry.set('musicKey', null); }
       return;
     }
-    if (cur !== key || !scene.sound.get(key)) {
-      if (cur) { const old = scene.sound.get(cur); if (old) scene.tweens.add({ targets: old, volume: 0, duration: 600, onComplete: () => scene.sound.removeByKey(cur) }); }
+    const same = cur === key && scene.sound.get(key);
+    if (!same) {
+      if (cur) fadeOutRemove(scene, cur, 600);
       fadeIn(scene, scene.sound.add(key, { loop: true }), MUSIC_VOL[key] || 0.4, fade, fade > 1000 ? 1200 : 0);
       scene.registry.set('musicKey', key);
+    } else {
+      // mismo tema ya creado: si quedó detenido o en silencio (p. ej. desbloqueo del audio a mitad de un cambio de escena), se recupera
+      const m = scene.sound.get(key), to = MUSIC_VOL[key] || 0.4;
+      if (!m.isPlaying) { m.setVolume(0); m.play(); }
+      if (m.volume < to * 0.9) fadeVol(m, to, 1500);
     }
   };
   if (scene.sound.locked) scene.sound.once('unlocked', play); else play();
@@ -217,6 +237,10 @@ const FS_OK = () => window.RPR_FS.available();
 function autoFullscreen(scene) {
   if (!IS_TOUCH() || STANDALONE() || FS_ON() || !FS_OK()) return;
   if (store('rpr-fs') === '0') return;
+  // una sola vez por visita: si el jugador sale de pantalla completa no se la volvemos a imponer
+  // (cada entrada muestra el aviso del sistema "desliza para salir", que no se puede ocultar)
+  if (window._rprFsAsked) return;
+  window._rprFsAsked = true;
   window.RPR_FS.ask('on');
 }
 const IOS_TIP = 'En iPhone: toca Compartir  →  "Agregar a inicio" y abre el juego desde ese ícono para verlo en pantalla completa.';
