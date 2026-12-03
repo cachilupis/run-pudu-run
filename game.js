@@ -19,7 +19,7 @@ function computeSize() {
 }
 // Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
 // Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
-const ASSET_V = '?v=20261203a';
+const ASSET_V = '?v=20261203b';
 // Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
 const DEPTH_FX = !/[?&]noprof\b/.test(location.search);
 const HI = 2;
@@ -516,7 +516,7 @@ class Preload extends Phaser.Scene {
     ['g_mid','g_edgeL','g_edgeR','g_mid_ext','g_edgeL_ext','g_edgeR_ext','pillar','pillar_ext','island','block_a','block_b','block_c',
      'stump','fern','bush_big','bush_s','tuft_a','tuft_b','tuft_c','spikes_a','spikes_b','spike_c','spike_d',
      'pill','maqui','defeat_frame','rays_a','rays_b',
-     'cover_shadow','maqui_gold','soft_bush','soft_fern','fg_fern','fg_bush',
+     'cover_shadow','maqui_gold','soft_bush','soft_fern',
      'fgx_vine','fgx_vine2','fgx_trees','fol_0396','fol_0397','fol_0398','fol_0399','fol_0400','fol_0401']
       .forEach(k => this.load.image(k, A + k + '.png' + V));
     ['card_L0', 'card_L1', 'card_L2'].forEach(k => this.load.image(k, A + k + '.jpg' + V));
@@ -1253,19 +1253,21 @@ class Game extends Phaser.Scene {
   // Primer plano sobre el pudú: helechos y arbustos oscuros algo desenfocados que nacen delante del borde del terreno
   // y lo tapan en parte al pasar. Espaciados de forma irregular; nunca delante de espinas, tocones ni la meta.
   frontPlants() {
+    // Nacen en la línea del suelo (no sobre la cara de tierra) y todo su ancho queda sobre terreno firme:
+    // nunca asoman flotando sobre un precipicio. Tono oscuro del bosque, sin manchas negras desenfocadas.
     const L = this.L, rnd = new Phaser.Math.RandomDataGenerator([L.name + 'front']);
-    const dark = L.mood === 'night' ? 0x2a2a52 : L.mood === 'rain' ? 0x26343e : 0x1d3530;
+    const dark = L.mood === 'night' ? 0x4a4a7e : L.mood === 'rain' ? 0x4a5e6a : 0x3f5f56;
     const bad = x => (this.spikesAll || L.spikes).some(([, hx]) => Math.abs(x - hx) < 170) || L.stumps.some(([, sx]) => Math.abs(x - sx) < 130)
       || Math.abs(x - L.goal) < 260 || x < 380;
-    const onGround = x => L.ground.some(([a, b]) => x > a + 60 && x < b - 60);
+    const firm = (x, half) => L.ground.some(([a, b]) => x - half > a + 70 && x + half < b - 70);
     for (let x = rnd.between(500, 900); x < L.width - 200; x += rnd.between(420, 980)) {
-      if (bad(x) || !onGround(x)) continue;
       const n = rnd.frac() < 0.45 ? 2 : 1;
       for (let i = 0; i < n; i++) {
-        const k = rnd.pick(['fg_fern', 'fern', 'fg_fern', 'soft_fern', 'fern']);
-        const sc = k === 'fern' ? rnd.realInRange(1.6, 2.1) : k === 'soft_fern' ? rnd.realInRange(1.5, 2.0) : rnd.realInRange(1.4, 1.9);
-        const img = this.add.image(x + i * rnd.between(60, 120), GY + rnd.between(70, 110), k).setOrigin(0.5, 1).setScale(sc)
-          .setFlipX(rnd.frac() < 0.5).setDepth(23).setTint(dark).setAlpha(k.startsWith('fg_') ? 0.92 : 0.95);
+        const k = rnd.pick(['fern', 'soft_fern', 'fern']);
+        const sc = rnd.realInRange(1.35, 1.8), px = x + i * rnd.between(60, 110), half = 69 * sc;
+        if (bad(px) || !firm(px, half)) continue;
+        const img = this.add.image(px, GY + rnd.between(10, 16), k).setOrigin(0.5, 1).setScale(sc)
+          .setFlipX(rnd.frac() < 0.5).setDepth(23).setTint(dark);
         this.tweens.add({ targets: img, angle: rnd.realInRange(-2.5, 2.5), duration: rnd.between(2200, 3600), yoyo: true, repeat: -1, ease: 'Sine.inOut' });
       }
     }
@@ -2006,7 +2008,7 @@ const size = computeSize();
 window.RPR_SIZE = size;
 const game = window.__rpr = new Phaser.Game({
   type: Phaser.AUTO, parent: 'game', width: size.W, height: size.H, backgroundColor: '#050d0f',
-  physics: { default: 'arcade', arcade: { debug: false } },
+  physics: { default: 'arcade', arcade: { debug: false, fps: 120 } },   // 120 pasos/s: movimiento fluido también en pantallas de 120 Hz
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 3 }, render: { antialias: true },
   scene: [Preload, Menu, Game, Overlay],
