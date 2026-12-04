@@ -19,7 +19,7 @@ function computeSize() {
 }
 // Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
 // Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
-const ASSET_V = '?v=20261203d';
+const ASSET_V = '?v=20261203e';
 // Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
 const DEPTH_FX = !/[?&]noprof\b/.test(location.search);
 const HI = 2;
@@ -623,7 +623,7 @@ class Menu extends Phaser.Scene {
     const art = this.add.image(artX, artTop, 'cover_art').setOrigin(0.5, 0).setScale(artScale);
     // sombra suave en la base para fundir arbustos e ilustración con el suelo
     this.add.image(artX, aB + 10 * artScale, 'glow').setTint(0x000000).setAlpha(0.3).setScale(aw / 150, 0.5 * artScale).setBlendMode(Phaser.BlendModes.MULTIPLY);
-    if (art.preFX) { art.preFX.addColorMatrix().contrast(0.12).saturate(0.08); }
+    // (contraste y saturación ya vienen en la imagen: sin efectos WebGL que en algunos navegadores integrados la dejaban desvaída)
     // neblina baja que pasa por delante de la base: integra la ilustración con el paisaje
     for (let i = 0; i < 2; i++) {
       const f = this.add.image(artX - aw * 0.3 + i * aw * 0.6, aB - ah * 0.04, 'glow').setTint(0x2c5560).setAlpha(0.35)
@@ -2039,7 +2039,7 @@ class Overlay extends Phaser.Scene {
 const size = computeSize();
 window.RPR_SIZE = size;
 const game = window.__rpr = new Phaser.Game({
-  type: Phaser.AUTO, parent: 'game', width: size.W, height: size.H, backgroundColor: '#050d0f',
+  type: /[?&]canvas\b/.test(location.search) ? Phaser.CANVAS : Phaser.AUTO, parent: 'game', width: size.W, height: size.H, backgroundColor: '#050d0f',
   physics: { default: 'arcade', arcade: { debug: false, fps: 120 } },   // 120 pasos/s: movimiento fluido también en pantallas de 120 Hz
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 3 }, render: { antialias: true },
