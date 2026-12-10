@@ -340,6 +340,132 @@
     "w": 512,
     "h": 800
    }
+  ],
+  "plantilla_3_primer_plano": [
+   {
+    "id": "I1",
+    "label": "borde delantero",
+    "x": 80,
+    "y": 260,
+    "w": 512,
+    "h": 192,
+    "walk": 120
+   },
+   {
+    "id": "I2",
+    "label": "borde delantero",
+    "x": 712,
+    "y": 260,
+    "w": 512,
+    "h": 192,
+    "walk": 120
+   },
+   {
+    "id": "I3",
+    "label": "borde delantero",
+    "x": 1344,
+    "y": 260,
+    "w": 512,
+    "h": 192,
+    "walk": 120
+   },
+   {
+    "id": "I4",
+    "label": "borde delantero",
+    "x": 1976,
+    "y": 260,
+    "w": 512,
+    "h": 192,
+    "walk": 120
+   },
+   {
+    "id": "J1",
+    "label": "mata delantera",
+    "x": 80,
+    "y": 640,
+    "w": 512,
+    "h": 448,
+    "walk": 380
+   },
+   {
+    "id": "J2",
+    "label": "mata delantera",
+    "x": 712,
+    "y": 640,
+    "w": 512,
+    "h": 448,
+    "walk": 380
+   },
+   {
+    "id": "J3",
+    "label": "mata delantera",
+    "x": 1344,
+    "y": 640,
+    "w": 512,
+    "h": 448,
+    "walk": 380
+   },
+   {
+    "id": "K1",
+    "label": "borde delantero de isla",
+    "x": 80,
+    "y": 1280,
+    "w": 640,
+    "h": 200,
+    "walk": 80
+   },
+   {
+    "id": "K2",
+    "label": "borde delantero de isla",
+    "x": 840,
+    "y": 1280,
+    "w": 640,
+    "h": 200,
+    "walk": 80
+   },
+   {
+    "id": "K3",
+    "label": "borde delantero de isla",
+    "x": 1600,
+    "y": 1280,
+    "w": 640,
+    "h": 200,
+    "walk": 80
+   },
+   {
+    "id": "M1",
+    "label": "cortina de precipicio",
+    "x": 80,
+    "y": 1700,
+    "w": 384,
+    "h": 800,
+    "walk": 64
+   },
+   {
+    "id": "M2",
+    "label": "cortina de precipicio",
+    "x": 680,
+    "y": 1700,
+    "w": 384,
+    "h": 800,
+    "walk": 64
+   },
+   {
+    "id": "L1",
+    "label": "tronco de primer plano",
+    "x": 2600,
+    "y": 260,
+    "w": 640,
+    "h": 1600
+   },
+   {
+    "id": "L2",
+    "label": "tronco de primer plano",
+    "x": 3360,
+    "y": 260,
+    "w": 640,
+    "h": 1600
+   }
   ]
  }
 }

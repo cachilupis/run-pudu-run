@@ -87,5 +87,31 @@ for i in range(3): T2.append(dict(id=f'H{i+1}', label='colgante superior', x=80 
 lay2 = sheet('Run Pudu Run · Kit orgánico 2 · SILUETAS Y CAPAS',
              'Siluetas oscuras como en tu storyboard · F detrás del pudú · G y H delante (nunca tapan pinchos ni plataformas) · sin colisión',
              T2, 'plantilla_2_siluetas', lambda im, d: ref_pudu(im, d, 2100, 2320))
-json.dump({'scale': 2, 'sheets': {'plantilla_1_terreno': lay1, 'plantilla_2_siluetas': lay2}}, open('/home/claude/run-pudu-run/kit/kit_layout.json', 'w'), indent=1, ensure_ascii=False)
+# Hoja 3 · planos delanteros que se montan sobre el terreno (profundidad tipo Hollow Knight)
+T3 = []
+for i in range(4): T3.append(dict(id=f'I{i+1}', label='borde delantero', x=80 + i * 632, y=260, w=512, h=192, walk=120,
+                                  note='empalma con I1-I4'))
+for i in range(3): T3.append(dict(id=f'J{i+1}', label='mata delantera', x=80 + i * 632, y=640, w=512, h=448, walk=380,
+                                  note='nace en la línea roja', note_top=1))
+for i in range(3): T3.append(dict(id=f'K{i+1}', label='borde delantero de isla', x=80 + i * 760, y=1280, w=640, h=200, walk=80,
+                                  note='va sobre las islas D', note_top=1))
+for i in range(2): T3.append(dict(id=f'M{i+1}', label='cortina de precipicio', x=80 + i * 600, y=1700, w=384, h=800, walk=64,
+                                  note='cae delante de B1/B2', note_top=1))
+for i in range(2): T3.append(dict(id=f'L{i+1}', label='tronco de primer plano', x=2600 + i * 760, y=260, w=640, h=1600, base=1540,
+                                  note='cruza toda la pantalla', note_top=1))
+def capas(im, d):
+    ref_pudu(im, d, 1360, 1800)
+    x, y = 2600, 2120
+    d.text((x, y), 'ORDEN DE CAPAS (de atrás hacia adelante)', font=f_l, fill=TXT)
+    rows = ['1  fondo y neblina', '2  F · siluetas de capa media', '3  terreno · A, B, C, D, E, P', '4  pudú y maquis',
+            '5  I, J, K, M · esta hoja (tapan las patas)', '6  L, G, H · primer plano grande']
+    for i, r in enumerate(rows):
+        d.text((x, y + 70 + i * 52), r, font=f_s, fill=TXT if i in (4,) else (90, 100, 105))
+    d.text((x, y + 420), 'Todo lo de esta hoja pasa DELANTE del pudú.', font=f_s, fill=WALK)
+    d.text((x, y + 462), 'Sobre la línea roja: máx. ~120 px de alto (tapa', font=f_s, fill=HINT)
+    d.text((x, y + 500), 'patas, nunca la cabeza). J puede ser más alto.', font=f_s, fill=HINT)
+lay3 = sheet('Run Pudu Run · Kit orgánico 3 · PRIMER PLANO SOBRE EL TERRENO',
+             'Planos que van DELANTE del pudú y se montan sobre el suelo · rojo = línea de pisada · sin colisión · nunca tapan pinchos ni la meta (yo los esquivo al ubicarlos)',
+             T3, 'plantilla_3_primer_plano', capas)
+json.dump({'scale': 2, 'sheets': {'plantilla_1_terreno': lay1, 'plantilla_2_siluetas': lay2, 'plantilla_3_primer_plano': lay3}}, open('/home/claude/run-pudu-run/kit/kit_layout.json', 'w'), indent=1, ensure_ascii=False)
 print('ok')
