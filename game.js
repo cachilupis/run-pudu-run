@@ -19,7 +19,7 @@ function computeSize() {
 }
 // Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
 // Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
-const ASSET_V = '?v=20261203e';
+const ASSET_V = '?v=20261209a';
 // Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
 const DEPTH_FX = !/[?&]noprof\b/.test(location.search);
 const HI = 2;
@@ -1189,7 +1189,10 @@ class Game extends Phaser.Scene {
     const bars = this.add.graphics(); bars.fillStyle(0xe6d3b1, 1).fillRoundedRect(-6, -7, 4, 14, 1.5).fillRoundedRect(2, -7, 4, 14, 1.5);
     this.pauseBtn.add([pb, bars]).setScale(U).setSize(48, 48).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.openOverlay('pause'));
     if (IS_TOUCH() && !STANDALONE()) this.fsBtn = makeFsButton(this, U);
-    this.elapsed = 0;
+    this.elapsed = 0; this.started = false;   // el cronómetro parte con el primer movimiento del jugador
+    this.startHint = this.add.text(0, 0, 'Muévete para empezar', { fontFamily: FONT, fontSize: Math.round(13 * U), fontStyle: '700', color: '#cfe0d6' })
+      .setOrigin(0.5, 0).setScrollFactor(0).setDepth(50).setShadow(0, 2, '#000', 4);
+    this.tweens.add({ targets: this.startHint, alpha: 0.45, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     this.timerTxt = this.add.text(0, 0, '0:00.0', { fontFamily: FONT, fontSize: Math.round(UIT.hud * U), fontStyle: '700', color: CREAM })
       .setOrigin(0.5).setScrollFactor(0).setDepth(50).setShadow(0, 2, '#000', 5);
     this.modeTxt = this.hard ? this.add.text(0, 0, 'Modo difícil', { fontFamily: FONT, fontSize: Math.round(12 * U), fontStyle: '800', color: '#ffb08f' })
@@ -1595,6 +1598,7 @@ class Game extends Phaser.Scene {
     this.levelCard.setPosition(W / 2, cy + 44 * U);
     this.timerTxt.setPosition(W / 2, cy + 1); this.timerPlate.setPosition(W / 2, cy);
     if (this.modeTxt) this.modeTxt.setPosition(W / 2, cy + 22 * this.U);
+    if (this.startHint) this.startHint.setPosition(W / 2, cy + (this.modeTxt ? 40 : 24) * this.U);
     if (this.touchUI) {
       // zona de pulgares: izquierda = mover, derecha = saltar. En vertical van en la franja de tierra bajo el suelo
       const r = UIT.touch * U, rj = UIT.touchJump * U, mx = 22 * U + r;
@@ -1717,13 +1721,20 @@ class Game extends Phaser.Scene {
       }
     }
     if (this.state !== 'play') return;
-    this.elapsed += Math.min(dt, 100) / 1000;   // tope por si el navegador se congela un instante
-    this.timerTxt.setText(fmtTime(this.elapsed));
     this.pollTouch();
     const p = this.player, b = p.body, k = this.keys, s = dt / 1000;
     const left = k.left.isDown || k.a.isDown || this.touch.left;
     const right = k.right.isDown || k.d.isDown || this.touch.right;
     const jumpDown = k.space.isDown || k.up.isDown || k.w.isDown || k.z.isDown || this.touch.jump;
+    // el nivel (y el cronómetro) comienza cuando el jugador se mueve o salta por primera vez
+    if (!this.started && (left || right || jumpDown)) {
+      this.started = true;
+      if (this.startHint) this.tweens.add({ targets: this.startHint, alpha: 0, y: this.startHint.y - 6, duration: 300, onComplete: () => { this.startHint.destroy(); this.startHint = null; } });
+    }
+    if (this.started) {
+      this.elapsed += Math.min(dt, 100) / 1000;   // tope por si el navegador se congela un instante
+      this.timerTxt.setText(fmtTime(this.elapsed));
+    }
     // solo "blocked": los overlaps (maquis, espinas, meta) también marcan "touching" y daban saltos infinitos
     // sobre una plataforma móvil el pudú queda pegado a su superficie (antes perdía el contacto
     // un cuadro sí y otro no al bajar la plataforma, y la animación "saltaba")
