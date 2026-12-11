@@ -2,7 +2,7 @@
 // No guarda datos personales: solo un id aleatorio por navegador y conteos agregados.
 import { hasRedis, redis, body, limited, day, UID_RE } from './_db.js';
 
-const EVENTS = new Set(['session', 'start', 'death', 'win', 'quit', 'share', 'download', 'rank', 'gallery', 'ranking_view', 'install']);
+const EVENTS = new Set(['session', 'start', 'death', 'win', 'quit', 'share', 'download', 'rank', 'gallery', 'ranking_view', 'install', 'rotate']);
 const clean = (s, n = 40) => String(s || '').toLowerCase().replace(/[^a-z0-9._:-]/g, '').slice(0, n);
 
 export default async function handler(req, res) {

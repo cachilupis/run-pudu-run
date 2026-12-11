@@ -59,6 +59,13 @@
   .rpr-rank button:disabled{opacity:.6}
   .rpr-rank p{margin:4px 0 0;min-height:0;font-size:13px;text-align:center;color:#cfe0d6}
   .rpr-rank p:empty{display:none}
+  .rpr-rank.kb{top:auto;transform:translate(-50%,0)}
+  .rpr-rot{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+    background:rgba(5,13,15,.88);color:#e6d3b1;font:700 18px Alegreya,Georgia,serif;text-align:center;padding:24px;animation:rprFade .25s ease-out both}
+  .rpr-rot small{font-weight:500;font-size:14px;color:#9fc7b8;max-width:280px}
+  .rpr-rot svg{width:84px;height:84px;animation:rprTurn 2.2s ease-in-out infinite}
+  @keyframes rprTurn{0%,20%{transform:rotate(0)}55%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+  @keyframes rprFade{from{opacity:0}to{opacity:1}}
   @keyframes rprIn{from{opacity:0;transform:translate(-50%,-40%)}to{opacity:1;transform:translate(-50%,-50%)}}
 </style>
 </head>
@@ -79,8 +86,25 @@
     isOn: function () { return !!(d.fullscreenElement || d.webkitFullscreenElement); },
     standalone: function () { return (window.matchMedia && matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) || !!navigator.standalone; },
     ask: function (mode) { pending = mode || 'toggle'; },
+    locked: false,
     run: function () {
       if (!pending) return; var m = pending; pending = null;
+      // Girar a horizontal: pantalla completa + bloqueo de orientación (Android/Chrome). Donde no existe
+      // (iPhone/Safari) avisa al juego para mostrar "gira tu teléfono".
+      if (m === 'land' || m === 'port') {
+        var fail = function () { window.dispatchEvent(new Event('rpr-rotate-fail')); };
+        var lock = function () {
+          try {
+            if (!screen.orientation || !screen.orientation.lock) return fail();
+            screen.orientation.lock(m === 'land' ? 'landscape' : 'portrait').then(function () { FS.locked = m === 'land'; }).catch(fail);
+          } catch (e) { fail(); }
+        };
+        try {
+          if (m === 'land' && !FS.isOn() && req && FS.available()) { var q = req.call(el, { navigationUI: 'hide' }); if (q && q.then) q.then(lock).catch(fail); else lock(); }
+          else lock();
+        } catch (e) { fail(); }
+        return;
+      }
       try {
         if (m === 'off' || (m === 'toggle' && FS.isOn())) { if (FS.isOn()) ext.call(d); return; }
         if (!FS.isOn() && req) {
@@ -91,9 +115,10 @@
     }
   };
   ['touchend', 'pointerup', 'click', 'keyup'].forEach(function (ev) { d.addEventListener(ev, FS.run, true); });
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (ev) { d.addEventListener(ev, function () { if (!FS.isOn()) FS.locked = false; }); });
 })();
 </script>
 <script src="phaser.min.js"></script>
-<script src="game.js?v=20261209a"></script>
+<script src="game.js?v=20261210a"></script>
 </body>
 </html>

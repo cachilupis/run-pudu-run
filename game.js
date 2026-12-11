@@ -19,7 +19,7 @@ function computeSize() {
 }
 // Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
 // Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
-const ASSET_V = '?v=20261209a';
+const ASSET_V = '?v=20261210a';
 // Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
 const DEPTH_FX = !/[?&]noprof\b/.test(location.search);
 const HI = 2;
@@ -266,6 +266,38 @@ function makeFsButton(scene, U) {
   });
   return c;
 }
+// Botón "girar a horizontal" (solo pantallas táctiles en vertical), al lado del de pantalla completa.
+// Android: entra a pantalla completa y bloquea la orientación horizontal. iPhone (sin esa función):
+// muestra un aviso animado para girar el teléfono, que se cierra solo al girarlo.
+const PORTRAIT = () => window.innerHeight > window.innerWidth * 1.05;
+function makeRotateButton(scene, U) {
+  const c = scene.add.container(0, 0).setScrollFactor(0).setDepth(50);
+  const fb = scene.add.circle(0, 0, 19, 0x0b1d1f, 0.7).setStrokeStyle(1.5, 0xc9a46c, 0.85);
+  const g = scene.add.graphics(); g.lineStyle(2, 0xe6d3b1, 1);
+  g.strokeRoundedRect(-10, -8, 9, 16, 2);                           // teléfono vertical
+  g.beginPath(); g.arc(-1, 1, 10, Phaser.Math.DegToRad(-80), Phaser.Math.DegToRad(10)); g.strokePath();   // flecha que gira hacia horizontal
+  const ax = -1 + Math.cos(0.17) * 10, ay = 1 + Math.sin(0.17) * 10;
+  g.fillStyle(0xe6d3b1, 1).fillTriangle(ax - 4.5, ay - 1.5, ax + 4.5, ay - 1.5, ax - 0.5, ay + 4.5);
+  c.add([fb, g]).setScale(U).setSize(48, 48).setInteractive();
+  c.on('pointerdown', () => {
+    track('rotate');
+    if (PORTRAIT()) window.RPR_FS.ask('land'); else window.RPR_FS.ask('port');
+  });
+  c.refresh = () => c.setVisible(PORTRAIT() || !!window.RPR_FS.locked);
+  c.refresh();
+  return c;
+}
+function rotateHint() {
+  if (document.querySelector('.rpr-rot')) return;
+  const d = document.createElement('div'); d.className = 'rpr-rot';
+  d.innerHTML = '<svg viewBox="0 0 64 64" fill="none" stroke="#e6d3b1" stroke-width="3"><rect x="20" y="8" width="24" height="48" rx="5"/><circle cx="32" cy="49" r="2" fill="#e6d3b1"/></svg>'
+    + '<div>Gira tu teléfono</div><small>En horizontal ves más del bosque y los saltos se ven venir antes. Toca para cerrar.</small>';
+  const close = () => { d.remove(); window.removeEventListener('resize', chk); };
+  const chk = () => { if (!PORTRAIT()) close(); };
+  d.addEventListener('click', close); window.addEventListener('resize', chk);
+  document.body.appendChild(d); setTimeout(close, 6000);
+}
+window.addEventListener('rpr-rotate-fail', () => { if (PORTRAIT()) rotateHint(); });
 // ---------- Puntaje ----------
 // Terminar el nivel: 1000 · cada maqui: 50 · tiempo: 20 puntos por cada segundo bajo el "tiempo par" del nivel.
 // La misma fórmula se recalcula en el servidor (api/scores.js), así el ranking no depende del número que envía el navegador.
@@ -311,17 +343,26 @@ function nameForm(scene, x, y, { label = 'Tu nombre para el ranking', onSave, on
   form.className = 'rpr-rank';
   form.innerHTML = (label ? `<label for="rpr-name">${label}</label>` : '') + `<div><input id="rpr-name" maxlength="14" autocomplete="nickname" enterkeyhint="send" placeholder="Tu nombre para el ranking" aria-label="Tu nombre para el ranking"><button type="submit">Guardar</button></div><p></p>`;
   document.body.appendChild(form);
-  const place = () => { const [sx, sy] = toScreen(scene, x, y); form.style.left = sx + 'px'; form.style.top = sy + 'px'; };
-  place(); window.addEventListener('resize', place);
+  const vv = window.visualViewport;
+  const place = () => {
+    const [sx, sy] = toScreen(scene, x, y); form.style.left = sx + 'px';
+    // con el teclado abierto, el formulario se apoya justo sobre él (área visible real de la pantalla)
+    if (document.activeElement === input && vv && vv.height < window.innerHeight * 0.85) {
+      form.classList.add('kb'); form.style.left = '50%'; form.style.top = Math.max(8, vv.offsetTop + vv.height - form.offsetHeight - 12) + 'px';
+    } else { form.classList.remove('kb'); form.style.top = sy + 'px'; }
+  };
+  window.addEventListener('resize', place); if (vv) { vv.addEventListener('resize', place); vv.addEventListener('scroll', place); }
   const input = form.querySelector('input'), msg = form.querySelector('p'), btn = form.querySelector('button');
+  place();
   input.value = Ranking.name();
   const release = () => { kb.enabled = true; try { kb.enableGlobalCapture(); } catch (e) {} };
   input.addEventListener('focus', () => { kb.enabled = false; try { kb.disableGlobalCapture(); } catch (e) {} });
-  input.addEventListener('blur', release);
+  input.addEventListener('blur', () => { release(); setTimeout(place, 300); });
+  input.addEventListener('focus', () => setTimeout(place, 350));
   input.addEventListener('keydown', ev => { if (ev.key === 'Escape' && onCancel) { ev.preventDefault(); onCancel(); } });
   const api = {
     el: form, msg: t => { msg.textContent = t; }, busy: b => { btn.disabled = b; input.disabled = b; },
-    remove: () => { window.removeEventListener('resize', place); release(); form.remove(); },
+    remove: () => { window.removeEventListener('resize', place); if (vv) { vv.removeEventListener('resize', place); vv.removeEventListener('scroll', place); } release(); form.remove(); },
   };
   form.addEventListener('submit', ev => {
     ev.preventDefault();
@@ -411,7 +452,15 @@ function shareCard(file, r) {
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   return true;
 }
-function onResize(scene, fn) {
+function onResize(scene, fn0) {
+  // solo cuando el tamaño del juego cambió de verdad (abrir/cerrar el teclado no debe rearmar la pantalla)
+  let gw = scene.scale.gameSize.width, gh = scene.scale.gameSize.height;
+  const fn = (...a) => {
+    const el = document.activeElement; if (el && el.tagName === 'INPUT') return;
+    const w = scene.scale.gameSize.width, h = scene.scale.gameSize.height;
+    if (w === gw && h === gh) return;
+    gw = w; gh = h; fn0(...a);
+  };
   scene.scale.on('resize', fn, scene);
   scene.events.once('shutdown', () => scene.scale.off('resize', fn, scene));
 }
@@ -668,6 +717,7 @@ class Menu extends Phaser.Scene {
     this.input.keyboard.on('keydown-M', () => this.refreshMain());
     this.panel = [];
     if (IS_TOUCH() && !STANDALONE()) makeFsButton(this, U).setPosition(W - 18 * U - 18 * U, 18 * U + 18 * U);
+    if (IS_TOUCH()) makeRotateButton(this, U).setPosition(W - 36 * U - (STANDALONE() ? 0 : 50 * U), 36 * U);   // girar a horizontal, junto a pantalla completa
     if (data.view === 'ranking') this.showRanking(data.level || 0); else this.showMain(data.instant ? 0 : 450);
     // Menú: tema principal de Martín (entra suave sobre las aves)
     startMusic(this, 'm_main', 'birds', 3500);
@@ -1189,6 +1239,27 @@ class Game extends Phaser.Scene {
     const bars = this.add.graphics(); bars.fillStyle(0xe6d3b1, 1).fillRoundedRect(-6, -7, 4, 14, 1.5).fillRoundedRect(2, -7, 4, 14, 1.5);
     this.pauseBtn.add([pb, bars]).setScale(U).setSize(48, 48).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.openOverlay('pause'));
     if (IS_TOUCH() && !STANDALONE()) this.fsBtn = makeFsButton(this, U);
+    if (IS_TOUCH()) {
+      this.rotBtn = makeRotateButton(this, U);
+      // primeras veces en vertical: el botón late y explica para qué sirve
+      const n = +(store('rpr-rot-hint') || 0);
+      if (PORTRAIT() && n < 3) {
+        store('rpr-rot-hint', String(n + 1));
+        this.rotTip = this.add.text(0, 0, 'Juega en horizontal', { fontFamily: FONT, fontSize: Math.round(13 * U), fontStyle: '700', color: '#0b1d1f', backgroundColor: '#e6d3b1', padding: { x: 8 * U, y: 4 * U } })
+          .setOrigin(1, 0).setScrollFactor(0).setDepth(51).setAlpha(0);   // a la izquierda del botón
+        this.tweens.add({ targets: this.rotTip, alpha: 1, duration: 250, delay: 900, hold: 3600, yoyo: true, onComplete: () => { this.rotTip.destroy(); this.rotTip = null; } });
+        this.tweens.add({ targets: this.rotBtn, scale: U * 1.18, duration: 380, delay: 900, yoyo: true, repeat: 3, ease: 'Sine.inOut' });
+      }
+      // en vertical la barra superior es angosta: el botón va en una segunda fila, bajo el de pantalla completa
+      this.placeRot = () => {
+        const { W } = view(this), m = 18 * U, cy = m + 18 * U, b = this.rotBtn;
+        b.refresh();
+        if (PORTRAIT()) b.setPosition(W - m - 18 * U - (this.fsBtn ? 50 : 0) * U, cy + 48 * U);
+        else b.setPosition(W - m - 18 * U - (this.fsBtn ? 100 : 50) * U, cy);
+        if (this.rotTip) this.rotTip.setPosition(b.x - 26 * U, b.y - 12 * U);
+      };
+      this.placeRot();
+    }
     this.elapsed = 0; this.started = false;   // el cronómetro parte con el primer movimiento del jugador
     this.startHint = this.add.text(0, 0, 'Muévete para empezar', { fontFamily: FONT, fontSize: Math.round(13 * U), fontStyle: '700', color: '#cfe0d6' })
       .setOrigin(0.5, 0).setScrollFactor(0).setDepth(50).setShadow(0, 2, '#000', 4);
@@ -1594,6 +1665,7 @@ class Game extends Phaser.Scene {
     this.hudIcon.setPosition(m + 14 * U, cy); this.hud.setPosition(m + 30 * U, cy + 1);
     this.pauseBtn.setPosition(W - m - 18 * U, cy);
     if (this.fsBtn) this.fsBtn.setPosition(W - m - 18 * U - 50 * U, cy);
+    if (this.rotBtn) this.placeRot();
     (this.front || []).forEach(o => o.setVisible(this.below === 0));
     this.levelCard.setPosition(W / 2, cy + 44 * U);
     this.timerTxt.setPosition(W / 2, cy + 1); this.timerPlate.setPosition(W / 2, cy);
@@ -2057,8 +2129,13 @@ const game = window.__rpr = new Phaser.Game({
   scene: [Preload, Menu, Game, Overlay],
 });
 let rt;
+// Mientras se escribe el nombre, el teclado del teléfono achica la ventana: si el juego se redimensionara,
+// la pantalla se rearmaría y el campo de texto se perdería (el teclado se cerraba solo). Se espera a terminar.
+const typing = () => { const a = document.activeElement; return !!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA'); };
+const applySize = () => { const s = computeSize(); window.RPR_SIZE = s; if (s.W !== game.scale.gameSize.width || s.H !== game.scale.gameSize.height) game.scale.setGameSize(s.W, s.H); };
 window.addEventListener('resize', () => {
   clearTimeout(rt);
-  rt = setTimeout(() => { const s = computeSize(); window.RPR_SIZE = s; if (s.W !== game.scale.gameSize.width || s.H !== game.scale.gameSize.height) game.scale.setGameSize(s.W, s.H); }, 150);
+  rt = setTimeout(() => { if (!typing()) applySize(); }, 150);
 });
+document.addEventListener('focusout', () => setTimeout(() => { if (!typing()) applySize(); }, 350));
 }
