@@ -6,132 +6,550 @@
 <meta name="robots" content="noindex">
 <title>Run Pudu Run · Métricas</title>
 <link rel="icon" href="favicon-32.png">
-<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700;800&display=swap" rel="stylesheet">
 <style>
-  :root{--bg:#06110f;--panel:#0b1d1c;--line:#1f3a37;--gold:#c9a46c;--cream:#e6d3b1;--mute:#8fb0a6;--teal:#6fc7a8;--warn:#e3a774}
+  /* Panel de métricas. Paleta del juego (teal profundo + dorado) para el marco;
+     colores de series validados contra la superficie #0f2120 (contraste ≥3:1, separación para daltonismo). */
+  :root{
+    --page:#07110f; --surface:#0f2120; --surface-2:#132927; --hair:#22403c; --axis:#3a5a55;
+    --ink:#eef2ec; --ink-2:#9fb8b0; --ink-3:#6f8b84; --gold:#c9a46c; --gold-2:#e8c27a;
+    --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05;          /* jugadores · sesiones · partidas · victorias */
+    --o1:#1757ac; --o2:#338ced; --o3:#84b9f3;                        /* estrellas 1★ · 2★ · 3★ (ordinal) */
+    --good:#53c556; --bad:#f18a59;
+    --sans: system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; --serif: Alegreya, Georgia, serif;
+  }
   *{box-sizing:border-box}
-  body{margin:0;background:radial-gradient(circle at 20% 0,#123030 0,var(--bg) 55%);color:var(--cream);font:500 15px/1.45 Alegreya,Georgia,serif;min-height:100vh}
-  main{max-width:1100px;margin:0 auto;padding:28px 18px 60px}
-  header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18px}
-  header img{height:64px}
-  h1{font-size:26px;margin:0;color:var(--gold);font-weight:800}
-  .sub{color:var(--mute);font-size:14px}
-  h2{font-size:18px;color:var(--gold);margin:28px 0 10px;font-weight:800}
-  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-  .k{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
-  .k b{display:block;font-size:28px;color:#fff;font-weight:800;line-height:1.1}
-  .k span{color:var(--mute);font-size:13px}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;overflow-x:auto}
-  table{width:100%;border-collapse:collapse;font-size:14px}
-  th,td{padding:7px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+  body{margin:0;background:var(--page);color:var(--ink);font:400 14px/1.5 var(--sans);min-height:100vh}
+  main{max-width:1180px;margin:0 auto;padding:20px 16px 64px}
+  header{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  header img{height:54px}
+  h1{font:800 24px/1.1 var(--serif);margin:0;color:var(--gold-2)}
+  .sub{color:var(--ink-2);font-size:13px}
+  header .sp{flex:1}
+  h2{font:800 19px/1.2 var(--serif);color:var(--gold-2);margin:0}
+  .sec{margin-top:26px}
+  .sech{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .sech p{margin:0;color:var(--ink-2);font-size:13px}
+  /* filtros: una sola fila, arriba de todo */
+  .filters{position:sticky;top:0;z-index:5;display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center;padding:12px 0;margin-top:8px;background:linear-gradient(var(--page) 80%,transparent)}
+  .seg{display:inline-flex;background:var(--surface);border:1px solid var(--hair);border-radius:999px;padding:3px}
+  .seg button{font:600 13px var(--sans);color:var(--ink-2);background:none;border:0;border-radius:999px;padding:6px 12px;cursor:pointer}
+  .seg button[aria-pressed=true]{background:var(--gold);color:#0b1d1f}
+  .seg button:focus-visible,.btn:focus-visible,.chip:focus-visible,th button:focus-visible{outline:2px solid var(--gold-2);outline-offset:2px}
+  .flabel{color:var(--ink-3);font-size:12px;margin-right:6px}
+  .btn{font:600 13px var(--sans);color:var(--ink);background:var(--surface);border:1px solid var(--hair);border-radius:999px;padding:6px 12px;cursor:pointer}
+  .btn:hover{border-color:var(--axis)}
+  .card{background:var(--surface);border:1px solid var(--hair);border-radius:14px;padding:14px 16px;position:relative}
+  .grid{display:grid;gap:12px}
+  .g2{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+  .g3{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+  /* KPIs */
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+  .k{background:var(--surface);border:1px solid var(--hair);border-radius:14px;padding:12px 14px}
+  .k .v{font:700 28px/1.1 var(--sans);color:var(--ink);display:block;margin-top:2px}
+  .k .l{color:var(--ink-2);font-size:13px}
+  .k .d{font-size:12px;color:var(--ink-3);display:block;margin-top:4px}
+  .k .d b{font-weight:700}
+  .up{color:var(--good)} .down{color:var(--bad)}
+  /* hallazgos */
+  .ins{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+  .in{background:var(--surface-2);border:1px solid var(--hair);border-left:3px solid var(--gold);border-radius:0 12px 12px 0;padding:10px 12px;font-size:13.5px;color:var(--ink)}
+  .in b{color:var(--gold-2)}
+  /* leyenda / chips */
+  .legend{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;padding-right:76px}
+  .chip{display:inline-flex;align-items:center;gap:6px;font:600 12.5px var(--sans);color:var(--ink);background:none;border:1px solid var(--hair);border-radius:999px;padding:4px 10px;cursor:pointer}
+  .chip i{width:14px;height:2px;border-radius:2px;display:inline-block}
+  .chip i.sq{height:10px;width:10px;border-radius:3px}
+  .chip[aria-pressed=false]{opacity:.45}
+  .chip[aria-pressed=false] i{background:var(--ink-3)!important}
+  svg{display:block;width:100%;height:auto;overflow:visible}
+  svg text{font-family:var(--sans);font-size:11px;fill:var(--ink-2)}
+  svg .tick{font-variant-numeric:tabular-nums}
+  .tip{position:fixed;z-index:50;pointer-events:none;background:#081614;border:1px solid var(--axis);border-radius:10px;padding:8px 10px;font-size:12.5px;color:var(--ink-2);box-shadow:0 8px 24px rgba(0,0,0,.5);min-width:150px;opacity:0;transition:opacity .08s}
+  .tip .t{color:var(--ink-2);font-size:12px;margin-bottom:4px}
+  .tip .r{display:flex;align-items:center;gap:8px;line-height:1.6}
+  .tip .r i{width:12px;height:2px;border-radius:2px;display:inline-block}
+  .tip .r b{color:var(--ink);font-size:14px;font-variant-numeric:tabular-nums;margin-left:auto;padding-left:12px}
+  /* tablas */
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{padding:8px 8px;text-align:right;border-bottom:1px solid var(--hair);white-space:nowrap;font-variant-numeric:tabular-nums}
   th:first-child,td:first-child{text-align:left}
-  th{color:var(--mute);font-weight:700}
-  .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
-  .bar{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:14px}
-  .bar i{display:block;height:12px;border-radius:6px;background:var(--gold);min-width:2px}
-  .bar em{font-style:normal;color:var(--mute);width:130px;overflow:hidden;text-overflow:ellipsis}
-  .bar b{color:#fff;font-weight:700;margin-left:auto;padding-left:6px}
-  svg text{font-family:Alegreya,Georgia,serif;fill:var(--mute);font-size:11px}
-  .msg{padding:40px;text-align:center;color:var(--mute)}
-  form{display:flex;gap:8px;justify-content:center;margin-top:12px}
-  input,button{font:700 15px Alegreya,Georgia,serif;border-radius:999px;padding:8px 14px;border:1px solid var(--line);background:#0b1d1f;color:#fff}
-  button{background:var(--gold);color:#0b1d1f;border:0;cursor:pointer}
-  .note{color:var(--mute);font-size:13px;margin-top:8px}
+  th{color:var(--ink-2);font-weight:600;font-size:12.5px}
+  th button{all:unset;cursor:pointer}
+  th button::after{content:' ↕';color:var(--ink-3)}
+  th[aria-sort=descending] button::after{content:' ↓';color:var(--gold-2)}
+  th[aria-sort=ascending] button::after{content:' ↑';color:var(--gold-2)}
+  tbody tr:hover{background:var(--surface-2)}
+  .tw{overflow-x:auto}
+  .tview{margin-top:10px;display:none}
+  .tview.on{display:block}
+  .tlink{position:absolute;top:16px;right:14px;font-size:12px;color:var(--ink-3);background:none;border:0;cursor:pointer;text-decoration:underline}
+  .mini{display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px;min-width:90px}
+  .mini span{display:block;height:100%}
+  /* listas de barras (audiencia) */
+  .bl{display:grid;gap:7px;margin-top:6px}
+  .br{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(40px,1fr) auto;gap:10px;align-items:center;font-size:13px}
+  .br em{font-style:normal;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .br .tr{height:10px;background:var(--surface-2);border-radius:5px}
+  .br .tr span{display:block;height:100%;border-radius:5px;background:var(--s1)}
+  .br b{font-variant-numeric:tabular-nums;color:var(--ink)}
+  .br small{color:var(--ink-3);margin-left:4px}
+  .card h3{font:700 14px var(--sans);margin:0 0 4px;color:var(--ink)}
+  .card .hint{color:var(--ink-3);font-size:12px;margin:0 0 6px}
+  .msg{padding:60px 20px;text-align:center;color:var(--ink-2)}
+  form.key{display:flex;gap:8px;justify-content:center;margin-top:12px}
+  form.key input{font:600 15px var(--sans);border-radius:999px;padding:8px 14px;border:1px solid var(--hair);background:var(--surface);color:var(--ink)}
+  form.key button{font:700 15px var(--sans);border-radius:999px;padding:8px 16px;border:0;background:var(--gold);color:#0b1d1f;cursor:pointer}
+  .foot{color:var(--ink-3);font-size:12px;margin-top:28px}
+  .loading main>#app{opacity:.5;transition:opacity .2s}
+  @media (max-width:560px){ .k .v{font-size:24px} h1{font-size:21px} }
 </style>
 </head>
 <body>
 <main>
   <header>
     <img src="assets/logo.png" alt="Run Pudu Run">
-    <div><h1>Métricas del juego</h1><div class="sub" id="upd">Datos anónimos · últimos 30 días y totales</div></div>
+    <div><h1>Métricas del juego</h1><div class="sub" id="upd">Datos anónimos</div></div>
+    <div class="sp"></div>
+    <button class="btn" id="refresh" type="button">↻ Actualizar</button>
   </header>
+  <div class="filters" id="filters" hidden>
+    <div><span class="flabel">Periodo</span><span class="seg" id="fPeriod">
+      <button type="button" data-v="7">7 días</button><button type="button" data-v="14">14 días</button><button type="button" data-v="30">30 días</button></span></div>
+    <div><span class="flabel">Modo</span><span class="seg" id="fMode">
+      <button type="button" data-v="all">Todos</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="hard">Difícil</button></span></div>
+  </div>
   <div id="app"><div class="msg">Cargando…</div></div>
 </main>
+<div class="tip" id="tip" role="status" aria-live="polite"></div>
 <script>
-const LV = ['Nivel 1 · Bosque', 'Nivel 2 · Cordillera', 'Nivel 3 · Bosque nocturno', 'Nivel 1 · Difícil', 'Nivel 2 · Difícil', 'Nivel 3 · Difícil', 'Nivel 4 · Orilla', 'Nivel 4 · Difícil'];
-const WIDTH = [7400, 7800, 8200, 7400, 7800, 8200, 7800, 7800];
-const N = v => (v || 0).toLocaleString('es-CL');
-const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
-const fmt = s => s == null ? '—' : Math.floor(s / 60) + ':' + String((s % 60).toFixed(1)).padStart(4, '0');
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// ---------- datos fijos del juego ----------
+// Ranuras de métricas: 0-2 niveles 1-3 normal · 3-5 niveles 1-3 difícil · 6 nivel 4 normal · 7 nivel 4 difícil
+const SLOT_LEVEL = [0, 1, 2, 0, 1, 2, 3, 3], SLOT_HARD = [0, 0, 0, 1, 1, 1, 0, 1];
+// Geometría de cada nivel (copiada de game.js): suelo, espinas, tocones y meta. Sirve para explicar dónde mueren.
+const LEVELS = [
+  { name: 'Nivel 1 · Bosque', w: 7400, goal: 7180, ground: [[0,1450],[1700,2750],[3020,3560],[4000,5050],[5420,7400]], spikes: [1200,2580,3300,4640,5700,6880], stumps: [980,2150,4380,6050,6420] },
+  { name: 'Nivel 2 · Cordillera', w: 7800, goal: 7580, ground: [[0,1200],[1500,2400],[2800,3300],[3900,4800],[5200,5900],[6400,7800]], spikes: [450,1750,3100,4550,5500,7250], stumps: [700,2000,4300,6900] },
+  { name: 'Nivel 3 · Bosque nocturno', w: 8200, goal: 7980, ground: [[0,1300],[1650,2300],[2900,3500],[4300,5000],[5600,6300],[6900,8200]], spikes: [1000,1840,3200,4480,5900,7600], stumps: [700,2140,4700,7300] },
+  { name: 'Nivel 4 · Orilla', w: 7800, goal: 7580, ground: [[0,1300],[1650,2500],[2900,3500],[4100,4900],[5300,6000],[6500,7800]], spikes: [480,1980,3060,4440,5650,7300], stumps: [800,2330,4680,7000] },
+];
+const SERIES = [
+  { k: 'players', name: 'Jugadores', c: 'var(--s1)' },
+  { k: 'sessions', name: 'Visitas', c: 'var(--s2)' },
+  { k: 'starts', name: 'Partidas', c: 'var(--s3)' },
+  { k: 'wins', name: 'Niveles completados', c: 'var(--s4)' },
+];
+const STARC = ['var(--o1)', 'var(--o2)', 'var(--o3)'];
+
+// ---------- utilidades ----------
+const N = v => Math.round(v || 0).toLocaleString('es-CL');
+const P = (a, b) => b ? Math.round(a / b * 100) : null;
+const PS = (a, b) => { const p = P(a, b); return p == null ? '—' : p + '%'; };
+const fmtT = s => s == null ? '—' : Math.floor(s / 60) + ':' + String((s % 60).toFixed(1)).padStart(4, '0');
+const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v); } kids.flat().forEach(c => c != null && e.append(c)); return e; };
+const SVGNS = 'http://www.w3.org/2000/svg';
+const sv = (tag, attrs = {}, text) => { const e = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text != null) e.textContent = text; return e; };
+const dayLabel = d => { const [y, m, dd] = d.split('-'); return +dd + ' ' + ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][+m - 1]; };
+const ticksFor = m => [4, 5, 3, 2].find(n => Number.isInteger(m / n)) || 4;
+const niceMax = v => { if (v <= 5) return 5; const p = Math.pow(10, Math.floor(Math.log10(v))); for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p; return 10 * p; };
+const reg = (() => { try { return new Intl.DisplayNames(['es'], { type: 'region' }); } catch (e) { return null; } })();
+
+// ---------- tooltip único ----------
+const tip = document.getElementById('tip');
+function showTip(ev, title, rows) {
+  tip.replaceChildren(el('div', { class: 't', text: title }), ...rows.map(r => el('div', { class: 'r' }, el('i', { style: 'background:' + (r.c || 'var(--ink-3)') }), el('span', { text: r.name }), el('b', { text: r.v }))));
+  const x = ev.clientX ?? 0, y = ev.clientY ?? 0, w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.min(window.innerWidth - w - 8, Math.max(8, x + 14)) + 'px';
+  tip.style.top = Math.max(8, (y - h - 12 < 8 ? y + 16 : y - h - 12)) + 'px';
+  tip.style.opacity = 1;
+}
+const hideTip = () => { tip.style.opacity = 0; };
+function tipAt(node) { const r = node.getBoundingClientRect(); return { clientX: r.left + r.width / 2, clientY: r.top }; }
+
+// ---------- estado ----------
 const key = new URLSearchParams(location.search).get('key') || localStorage.getItem('rpr-stats-key') || '';
+if (new URLSearchParams(location.search).get('key')) localStorage.setItem('rpr-stats-key', key);
+const S = { period: +(localStorage.getItem('rpr-st-p') || 14), mode: localStorage.getItem('rpr-st-m') || 'all', hidden: new Set(), deathLevel: 0, sort: { k: 'level', dir: 1 } };
+let DATA = null;
 const app = document.getElementById('app');
 
-function bars(obj, label = k => k, max = 8) {
-  const rows = Object.entries(obj || {}).sort((a, b) => b[1] - a[1]).slice(0, max);
-  if (!rows.length) return '<div class="note">Sin datos todavía</div>';
-  const top = rows[0][1];
-  return rows.map(([k, v]) => `<div class="bar"><em title="${esc(label(k))}">${esc(label(k))}</em><i style="width:${Math.max(2, v / top * 100) * 0.55}%"></i><b>${N(v)}</b></div>`).join('');
+function modeSlots() { return [0, 1, 2, 3, 4, 5, 6, 7].filter(s => S.mode === 'all' || (S.mode === 'hard' ? SLOT_HARD[s] : !SLOT_HARD[s])); }
+function sumEv(ev, prefix, slots) { let t = 0; for (const [k, v] of Object.entries(ev || {})) { if (!k.startsWith(prefix)) continue; const m = k.match(/:L(\d+)$/); if (m ? slots.includes(+m[1]) : prefix === k) t += v; } return t; }
+
+// Serie diaria del periodo (y del periodo anterior para comparar)
+function dailySlice(n, offset = 0) {
+  const d = DATA.daily, end = d.length - offset, slots = modeSlots();
+  return d.slice(Math.max(0, end - n), end).map(x => {
+    const ev = x.ev || {};
+    const has = !!x.ev;
+    return { day: x.day, players: x.players, sessions: x.sessions,
+      starts: has ? sumEv(ev, 'start', slots) : x.starts, wins: has ? sumEv(ev, 'win', slots) : x.wins,
+      deaths: sumEv(ev, 'death', slots), shares: sumEv(ev, 'share', slots), ranks: sumEv(ev, 'rank', slots),
+      downloads: ev.download || 0, gallery: ev.gallery || 0, rotate: ev.rotate || 0 };
+  });
 }
-function daily(d) {
-  const W = 1000, H = 180, P = 28, max = Math.max(1, ...d.map(x => Math.max(x.players, x.wins)));
-  const x = i => P + i * (W - 2 * P) / (d.length - 1), y = v => H - 22 - v / max * (H - 40);
-  const line = (k, c) => `<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${d.map((p, i) => x(i) + ',' + y(p[k])).join(' ')}"/>` +
-    d.map((p, i) => `<circle cx="${x(i)}" cy="${y(p[k])}" r="3" fill="${c}"><title>${p.day}: ${p[k]}</title></circle>`).join('');
-  const lab = d.map((p, i) => i % 5 === 0 || i === d.length - 1 ? `<text x="${x(i)}" y="${H - 4}" text-anchor="middle">${p.day.slice(5)}</text>` : '').join('');
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Jugadores y victorias por día">
-    <line x1="${P}" x2="${W - P}" y1="${H - 22}" y2="${H - 22}" stroke="#1f3a37"/>
-    <text x="${P}" y="12">máx. ${N(max)}</text>${line('players', '#c9a46c')}${line('wins', '#6fc7a8')}${lab}</svg>
-    <div class="note"><span style="color:#c9a46c">●</span> jugadores únicos por día &nbsp; <span style="color:#6fc7a8">●</span> niveles completados por día</div>`;
+const tot = (rows, k) => rows.reduce((s, r) => s + (r[k] || 0), 0);
+
+// ---------- render ----------
+function render() {
+  const j = DATA, cur = dailySlice(S.period), prev = dailySlice(S.period, S.period), slots = modeSlots();
+  const lv = j.levels.filter(l => slots.includes(l.level));
+  app.replaceChildren(
+    kpis(cur, prev),
+    insights(j, lv),
+    section('Actividad diaria', `Últimos ${S.period} días. Toca una serie en la leyenda para ocultarla.`, activity(cur)),
+    section('Progreso por nivel', 'Personas distintas que empezaron cada nivel y cuántas lo terminaron (desde el inicio).', funnel(lv)),
+    section('Dónde pierden los jugadores', 'Muertes según la posición en el nivel. Debajo, el terreno: huecos = precipicios, ▲ espinas, ■ tocones, ⚑ meta.', deaths(lv)),
+    el('div', { class: 'grid g2 sec' }, starsCard(lv), timeCard(lv)),
+    section('Resumen por nivel', 'Ordena por cualquier columna.', levelTable(lv)),
+    section('Audiencia', 'Desde el inicio de las métricas.', audience(j)),
+    section('Interacción', `Lo que hacen además de jugar · últimos ${S.period} días.`, engagement(j, cur)),
+    el('p', { class: 'foot', text: 'Métricas anónimas: cada navegador tiene un identificador aleatorio y solo se guardan conteos. "Jugadores" cuenta personas distintas (aprox.); "partidas" cuenta cada intento, incluidos los reintentos.' + (j.protected ? '' : ' Este panel aún no tiene clave (variable STATS_KEY en Vercel).') }),
+  );
+  document.getElementById('upd').textContent = 'Datos anónimos · actualizado ' + new Date().toLocaleString('es-CL', { dateStyle: 'medium', timeStyle: 'short' });
 }
-function heat(l) {
-  const w = WIDTH[l.level], buckets = Math.ceil(w / 250), max = Math.max(1, ...Object.values(l.deathMap), ...Object.values(l.quitMap));
-  const W = 1000, H = 90, bw = W / buckets;
-  let s = '';
-  for (let i = 0; i < buckets; i++) {
-    const d = l.deathMap[i * 250] || 0, q = l.quitMap[i * 250] || 0;
-    if (d) s += `<rect x="${i * bw + 1}" y="${60 - d / max * 56}" width="${bw - 2}" height="${d / max * 56}" fill="#e3a774"><title>${i * 250}–${i * 250 + 250}: ${d} muertes</title></rect>`;
-    if (q) s += `<rect x="${i * bw + 1}" y="62" width="${bw - 2}" height="${q / max * 24}" fill="#8fb0a6"><title>${q} abandonos</title></rect>`;
+function section(title, sub, body) {
+  return el('section', { class: 'sec' }, el('div', { class: 'sech' }, el('h2', { text: title }), sub ? el('p', { text: sub }) : null), body);
+}
+
+// KPIs con variación respecto del periodo anterior
+function kpis(cur, prev) {
+  const avgP = tot(cur, 'players') / Math.max(1, cur.length), avgPp = tot(prev, 'players') / Math.max(1, prev.length);
+  const st = tot(cur, 'starts'), wi = tot(cur, 'wins'), stp = tot(prev, 'starts'), wip = tot(prev, 'wins');
+  const items = [
+    { v: N(DATA.players), l: 'jugadores únicos', d: 'desde el inicio' },
+    { v: avgP.toFixed(1).replace('.', ','), l: 'jugadores por día (prom.)', a: avgP, b: avgPp },
+    { v: N(tot(cur, 'sessions')), l: 'visitas al juego', a: tot(cur, 'sessions'), b: tot(prev, 'sessions') },
+    { v: N(st), l: 'partidas iniciadas', a: st, b: stp },
+    { v: N(wi), l: 'niveles completados', a: wi, b: wip },
+    { v: PS(wi, st), l: 'partidas que terminan', a: P(wi, st), b: P(wip, stp), pts: true },
+    { v: N(tot(cur, 'shares')), l: 'puntajes compartidos', a: tot(cur, 'shares'), b: tot(prev, 'shares') },
+    { v: N(tot(cur, 'ranks')), l: 'nombres en el ranking', a: tot(cur, 'ranks'), b: tot(prev, 'ranks') },
+  ];
+  return el('div', { class: 'kpis sec', style: 'margin-top:4px' }, items.map(it => {
+    let d = it.d ? el('span', { class: 'd', text: it.d }) : null;
+    if (!d && it.a != null && it.b != null) {
+      if (!it.b && !it.a) d = el('span', { class: 'd', text: 'sin datos en ambos periodos' });
+      else if (!it.b) d = el('span', { class: 'd', text: 'sin datos el periodo anterior' });
+      else {
+        const diff = it.pts ? it.a - it.b : Math.round((it.a - it.b) / it.b * 100);
+        const cls = diff > 0 ? 'up' : diff < 0 ? 'down' : '';
+        d = el('span', { class: 'd' }, el('b', { class: cls, text: (diff > 0 ? '▲ ' : diff < 0 ? '▼ ' : '= ') + Math.abs(diff) + (it.pts ? ' pts' : '%') }), ` vs ${S.period} días anteriores`);
+      }
+    }
+    return el('div', { class: 'k' }, el('span', { class: 'l', text: it.l }), el('span', { class: 'v', text: it.v }), d);
+  }));
+}
+
+// Hallazgos automáticos para decidir rápido
+function insights(j, lv) {
+  const out = [];
+  // nivel con más abandono de jugadores
+  const fun = lv.filter(l => l.players >= 3).map(l => ({ l, r: l.finishers / l.players })).sort((a, b) => a.r - b.r);
+  if (fun.length) { const f = fun[0]; out.push([`El nivel más difícil de terminar es `, el('b', { text: slotName(f.l.level) }), `: solo ${PS(f.l.finishers, f.l.players)} de quienes lo empiezan lo terminan.`]); }
+  // punto más letal
+  let best = null;
+  lv.forEach(l => { const tot = Object.values(l.deathMap).reduce((s, v) => s + v, 0); for (const [x, v] of Object.entries(l.deathMap)) if (!best || v > best.v) best = { l, x: +x, v, tot }; });
+  if (best && best.v >= 3) out.push([`El punto más letal está en `, el('b', { text: slotName(best.l.level) }), ` (x ${N(best.x)}–${N(best.x + 250)}, ${terrainAt(SLOT_LEVEL[best.l.level], best.x)}): ${N(best.v)} muertes, el ${PS(best.v, best.tot)} de ese nivel.`]);
+  // dispositivo
+  const dev = groupDevices(j.devices), dt = Object.values(dev).reduce((s, v) => s + v, 0);
+  if (dt) { const mv = (dev['Celular vertical'] || 0); out.push([`El `, el('b', { text: PS(mv, dt) }), ` de las visitas son en celular vertical. Por eso importa el botón para jugar en horizontal.`]); }
+  // origen
+  const refs = groupRefs(j.referrers), rt = Object.values(refs).reduce((s, v) => s + v, 0);
+  const ig = refs['Instagram'] || 0;
+  if (rt && ig) out.push([`Instagram trae el `, el('b', { text: PS(ig, rt) }), ` de las visitas con origen conocido; el resto llega directo o por link compartido.`]);
+  // reintentos
+  const st = lv.reduce((s, l) => s + l.starts, 0), pl = lv.reduce((s, l) => s + l.players, 0);
+  if (pl) out.push([`Cada jugador intenta un nivel `, el('b', { text: (st / pl).toFixed(1).replace('.', ',') + ' veces' }), ` en promedio: hay ganas de reintentar.`]);
+  if (!out.length) return el('div');
+  return el('div', { class: 'ins sec' }, out.slice(0, 4).map(parts => el('div', { class: 'in' }, ...parts)));
+}
+const slotName = s => LEVELS[SLOT_LEVEL[s]].name + (SLOT_HARD[s] ? ' · difícil' : '');
+// nombre corto para gráficos angostos (celular)
+const slotShort = s => 'N' + (SLOT_LEVEL[s] + 1) + ' ' + LEVELS[SLOT_LEVEL[s]].name.split('· ')[1].replace('Bosque nocturno', 'Noche') + (SLOT_HARD[s] ? ' (dif.)' : '');
+// ancho real disponible para cada gráfico: el texto se mantiene legible en celular
+const fullW = () => Math.min(1000, Math.max(320, app.clientWidth - 34));
+const halfW = () => app.clientWidth >= 680 ? Math.floor((app.clientWidth - 12) / 2) - 34 : fullW();
+const lab = (s, W) => W < 620 ? slotShort(s) : slotName(s);
+function terrainAt(li, x) {
+  const L = LEVELS[li], x1 = x + 250;
+  const inGround = L.ground.some(([a, b]) => x < b && x1 > a), allGround = L.ground.some(([a, b]) => x >= a && x1 <= b);
+  const parts = [];
+  if (!allGround) parts.push('precipicio');
+  if (L.spikes.some(s => s >= x - 40 && s < x1 + 40)) parts.push('espinas');
+  if (L.stumps.some(s => s >= x - 40 && s < x1 + 40)) parts.push('tocón');
+  if (!inGround && !parts.length) parts.push('precipicio');
+  return parts.length ? parts.join(' + ') : 'suelo firme';
+}
+
+// --- Actividad diaria: líneas con cruz de lectura ---
+function activity(rows) {
+  const card = el('div', { class: 'card' });
+  const legend = el('div', { class: 'legend' }, SERIES.map(s => el('button', { class: 'chip', type: 'button', 'aria-pressed': String(!S.hidden.has(s.k)),
+    onclick: () => { S.hidden.has(s.k) ? S.hidden.delete(s.k) : S.hidden.add(s.k); render(); } }, el('i', { style: 'background:' + s.c }), s.name)));
+  const vis = SERIES.filter(s => !S.hidden.has(s.k));
+  const W = fullW(), narrow = W < 620, H = narrow ? 220 : 260, L = 34, R = narrow ? 12 : 120, T = 12, B = 28, iw = W - L - R, ih = H - T - B;
+  const max = niceMax(Math.max(1, ...rows.flatMap(r => vis.map(s => r[s.k] || 0))));
+  const x = i => L + (rows.length > 1 ? i * iw / (rows.length - 1) : iw / 2), y = v => T + ih - v / max * ih;
+  const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Actividad diaria' });
+  const nt = ticksFor(max);
+  for (let g = 0; g <= nt; g++) { const v = max * g / nt; svg.append(sv('line', { x1: L, x2: L + iw, y1: y(v), y2: y(v), stroke: g ? 'var(--hair)' : 'var(--axis)', 'stroke-width': 1 }), sv('text', { x: L - 8, y: y(v) + 4, 'text-anchor': 'end', class: 'tick' }, N(v))); }
+  const step = Math.ceil(rows.length / (narrow ? 4 : 7));
+  rows.forEach((r, i) => { if ((i % step === 0 && rows.length - 1 - i >= step / 2) || i === rows.length - 1) svg.append(sv('text', { x: x(i), y: H - 8, 'text-anchor': 'middle', class: 'tick' }, dayLabel(r.day))); });
+  // etiquetas directas al final de cada línea, separadas para no chocar
+  const ends = vis.map(s => ({ s, v: rows.length ? rows[rows.length - 1][s.k] || 0 : 0 })).sort((a, b) => b.v - a.v);
+  let lastY = -99;
+  ends.forEach(e => { let yy = y(e.v) + 4; if (yy - lastY < 14) yy = lastY + 14; lastY = yy; e.ly = yy; });
+  vis.forEach(s => {
+    svg.append(sv('polyline', { fill: 'none', stroke: s.c, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', points: rows.map((r, i) => x(i) + ',' + y(r[s.k] || 0)).join(' ') }));
+    const e = ends.find(z => z.s === s);
+    if (!narrow) svg.append(sv('text', { x: L + iw + 8, y: e.ly, style: 'fill:var(--ink)' }, `${s.name} ${N(e.v)}`));
+  });
+  const cross = sv('line', { y1: T, y2: T + ih, stroke: 'var(--ink-3)', 'stroke-width': 1, opacity: 0 }); svg.append(cross);
+  const dots = vis.map(s => { const c = sv('circle', { r: 4.5, fill: s.c, stroke: 'var(--surface)', 'stroke-width': 2, opacity: 0 }); svg.append(c); return c; });
+  const hit = sv('rect', { x: L, y: T, width: iw, height: ih, fill: 'transparent', tabindex: 0, 'aria-label': 'Explorar valores por día' }); svg.append(hit);
+  let fi = rows.length - 1;
+  const at = (i, ev) => {
+    i = Math.max(0, Math.min(rows.length - 1, i)); fi = i; const r = rows[i];
+    cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.setAttribute('opacity', 1);
+    vis.forEach((s, k) => { dots[k].setAttribute('cx', x(i)); dots[k].setAttribute('cy', y(r[s.k] || 0)); dots[k].setAttribute('opacity', 1); });
+    showTip(ev, new Date(r.day + 'T12:00').toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' }), vis.map(s => ({ name: s.name, v: N(r[s.k]), c: s.c })));
+  };
+  const toI = ev => { const b = svg.getBoundingClientRect(), px = (ev.clientX - b.left) / b.width * W; return Math.round((px - L) / iw * (rows.length - 1)); };
+  hit.addEventListener('pointermove', ev => at(toI(ev), ev));
+  hit.addEventListener('pointerleave', () => { cross.setAttribute('opacity', 0); dots.forEach(d => d.setAttribute('opacity', 0)); hideTip(); });
+  hit.addEventListener('keydown', ev => { if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { ev.preventDefault(); const i = fi + (ev.key === 'ArrowRight' ? 1 : -1); const b = svg.getBoundingClientRect(); at(i, { clientX: b.left + x(Math.max(0, Math.min(rows.length - 1, i))) / W * b.width, clientY: b.top + 20 }); } });
+  hit.addEventListener('blur', () => { cross.setAttribute('opacity', 0); hideTip(); });
+  const table = tableView(['Día', ...SERIES.map(s => s.name)], rows.map(r => [dayLabel(r.day), ...SERIES.map(s => N(r[s.k]))]).reverse());
+  card.append(toggleLink(table), legend, svg, table);
+  return card;
+}
+function tableView(head, rows) {
+  const t = el('div', { class: 'tview tw' }, el('table', {}, el('thead', {}, el('tr', {}, head.map(h => el('th', { text: h })))), el('tbody', {}, rows.map(r => el('tr', {}, r.map(c => el('td', { text: c })))))));
+  return t;
+}
+function toggleLink(t) { return el('button', { class: 'tlink', type: 'button', onclick: ev => { const on = t.classList.toggle('on'); ev.target.textContent = on ? 'Ocultar tabla' : 'Ver tabla'; } }, 'Ver tabla'); }
+
+// --- Progreso por nivel: barra de quienes empezaron con la parte que terminó ---
+function funnel(lv) {
+  const card = el('div', { class: 'card' });
+  const legend = el('div', { class: 'legend' },
+    el('span', { class: 'chip', style: 'cursor:default' }, el('i', { class: 'sq', style: 'background:var(--s3)' }), 'Lo terminaron'),
+    el('span', { class: 'chip', style: 'cursor:default' }, el('i', { class: 'sq', style: 'background:var(--surface-2);outline:1px solid var(--axis)' }), 'Lo empezaron'));
+  const rowH = 34, W = fullW(), L = W < 620 ? 112 : 230, R = W < 620 ? 96 : 150, H = lv.length * rowH + 8, iw = W - L - R;
+  const max = Math.max(1, ...lv.map(l => l.players));
+  const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Jugadores que empezaron y terminaron cada nivel' });
+  lv.forEach((l, i) => {
+    const y = 4 + i * rowH, bw = l.players / max * iw, fw = l.finishers / max * iw;
+    const g = sv('g', { tabindex: 0, style: 'cursor:default' });
+    g.append(sv('text', { x: 0, y: y + 18, style: 'fill:var(--ink);font-size:13px' }, lab(l.level, W)));
+    g.append(sv('rect', { x: L, y: y + 4, width: Math.max(2, bw), height: 20, rx: 4, fill: 'var(--surface-2)', stroke: 'var(--axis)' }));
+    if (fw > 0) g.append(sv('rect', { x: L, y: y + 4, width: Math.max(4, fw), height: 20, rx: 4, fill: 'var(--s3)' }));
+    g.append(sv('text', { x: L + Math.max(bw, 2) + 8, y: y + 18, style: 'fill:var(--ink)' }, W < 620 ? `${PS(l.finishers, l.players)} (${N(l.finishers)}/${N(l.players)})` : `${N(l.finishers)} de ${N(l.players)} · ${PS(l.finishers, l.players)}`));
+    g.append(sv('rect', { x: 0, y, width: W, height: rowH, fill: 'transparent' }));
+    const tipf = ev => showTip(ev, slotName(l.level), [{ name: 'Lo empezaron', v: N(l.players) }, { name: 'Lo terminaron', v: N(l.finishers), c: 'var(--s3)' }, { name: 'Partidas (intentos)', v: N(l.starts) }, { name: 'Intentos por jugador', v: l.players ? (l.starts / l.players).toFixed(1).replace('.', ',') : '—' }]);
+    g.addEventListener('pointermove', tipf); g.addEventListener('pointerleave', hideTip);
+    g.addEventListener('focus', () => tipf(tipAt(g))); g.addEventListener('blur', hideTip);
+    svg.append(g);
+  });
+  const table = tableView(['Nivel', 'Lo empezaron', 'Lo terminaron', '% termina', 'Partidas'], lv.map(l => [slotName(l.level), N(l.players), N(l.finishers), PS(l.finishers, l.players), N(l.starts)]));
+  card.append(toggleLink(table), legend, svg, table);
+  return card;
+}
+
+// --- Muertes a lo largo del nivel, con el terreno debajo ---
+function deaths(lv) {
+  const card = el('div', { class: 'card' });
+  const opts = lv.filter(l => true);
+  if (!opts.some(l => l.level === S.deathLevel)) S.deathLevel = opts[0] ? opts[0].level : 0;
+  const pick = el('div', { class: 'legend' }, opts.map(l => el('button', { class: 'chip', type: 'button', 'aria-pressed': String(l.level === S.deathLevel),
+    onclick: () => { S.deathLevel = l.level; render(); document.getElementById('deathcard')?.scrollIntoView({ block: 'nearest' }); } }, lab(l.level, fullW()))));
+  card.id = 'deathcard';
+  const l = DATA.levels[S.deathLevel], G = LEVELS[SLOT_LEVEL[S.deathLevel]];
+  const bins = Math.ceil(G.w / 250), W = fullW(), L = 34, R = 10, T = 10, PH = 150, TH = 46, H = T + PH + 8 + TH + 22, iw = W - L - R;
+  const X = v => L + v / G.w * iw, total = Object.values(l.deathMap).reduce((s, v) => s + v, 0);
+  const max = niceMax(Math.max(1, ...Object.values(l.deathMap)));
+  const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Muertes según la posición en el nivel' });
+  for (let g = 0; g <= 2; g++) { const v = max * g / 2, yy = T + PH - v / max * PH; svg.append(sv('line', { x1: L, x2: L + iw, y1: yy, y2: yy, stroke: g ? 'var(--hair)' : 'var(--axis)' }), sv('text', { x: L - 8, y: yy + 4, 'text-anchor': 'end', class: 'tick' }, N(v))); }
+  const top3 = Object.entries(l.deathMap).sort((a, b) => b[1] - a[1]).slice(0, 3).map(e => +e[0]);
+  for (let i = 0; i < bins; i++) {
+    const x0 = i * 250, v = l.deathMap[x0] || 0, q = l.quitMap[x0] || 0, bx = X(x0) + 1, bw = Math.max(1, X(Math.min(G.w, x0 + 250)) - X(x0) - 2);
+    const g = sv('g', { tabindex: v || q ? 0 : -1 });
+    if (v) { const h = v / max * PH; g.append(sv('path', { d: `M${bx},${T + PH} V${T + PH - h + 4} Q${bx},${T + PH - h} ${bx + 4},${T + PH - h} H${bx + bw - 4} Q${bx + bw},${T + PH - h} ${bx + bw},${T + PH - h + 4} V${T + PH} Z`, fill: top3.includes(x0) ? 'var(--s2)' : 'var(--s1)' })); }
+    g.append(sv('rect', { x: X(x0), y: T, width: X(Math.min(G.w, x0 + 250)) - X(x0), height: PH + 8 + TH, fill: 'transparent' }));
+    const tf = ev => showTip(ev, `x ${N(x0)}–${N(x0 + 250)} · ${terrainAt(SLOT_LEVEL[S.deathLevel], x0)}`, [{ name: 'Muertes', v: N(v), c: top3.includes(x0) ? 'var(--s2)' : 'var(--s1)' }, { name: '% del nivel', v: PS(v, total) }, ...(q ? [{ name: 'Abandonos aquí', v: N(q) }] : [])]);
+    g.addEventListener('pointermove', tf); g.addEventListener('pointerleave', hideTip); g.addEventListener('focus', () => tf(tipAt(g))); g.addEventListener('blur', hideTip);
+    svg.append(g);
   }
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Dónde mueren y abandonan">${s}
-    <line x1="0" x2="${W}" y1="61" y2="61" stroke="#1f3a37"/><text x="2" y="${H - 1}">inicio</text><text x="${W - 2}" y="${H - 1}" text-anchor="end">meta</text></svg>`;
+  // franja del terreno
+  const ty = T + PH + 8;
+  svg.append(sv('rect', { x: L, y: ty, width: iw, height: TH, rx: 6, fill: '#071513' }));
+  G.ground.forEach(([a, b]) => svg.append(sv('rect', { x: X(a), y: ty + 12, width: X(Math.min(b, G.w)) - X(a), height: TH - 12, fill: '#2f5a3f' })));
+  G.spikes.forEach(s => svg.append(sv('path', { d: `M${X(s) - 5},${ty + 12} L${X(s)},${ty + 2} L${X(s) + 5},${ty + 12} Z`, fill: 'var(--ink)' })));
+  G.stumps.forEach(s => svg.append(sv('rect', { x: X(s) - 4, y: ty + 3, width: 8, height: 9, rx: 1.5, fill: '#a8785a' })));
+  svg.append(sv('text', { x: X(Math.min(G.goal, G.w - 60)), y: ty + 10, style: 'fill:var(--gold-2);font-size:13px' }, '⚑'));
+  for (let k = 0; k <= G.w; k += (W < 620 ? 2000 : 1000)) svg.append(sv('text', { x: X(k), y: H - 4, 'text-anchor': 'middle', class: 'tick' }, k ? N(k) : 'inicio'));
+  const sum = el('p', { class: 'hint' }, `${N(total)} muertes en ${slotName(S.deathLevel)}. En naranja, los 3 tramos con más muertes.`);
+  const table = tableView(['Tramo', 'Terreno', 'Muertes', '% del nivel', 'Abandonos'], Object.keys({ ...l.deathMap, ...l.quitMap }).map(Number).sort((a, b) => (l.deathMap[b] || 0) - (l.deathMap[a] || 0)).map(x0 => [`${N(x0)}–${N(x0 + 250)}`, terrainAt(SLOT_LEVEL[S.deathLevel], x0), N(l.deathMap[x0]), PS(l.deathMap[x0] || 0, total), N(l.quitMap[x0])]));
+  card.append(toggleLink(table), pick, sum, svg, table);
+  return card;
 }
-function render(j) {
-  const t = j.totals || {}, sum = p => Object.keys(t).filter(k => k.startsWith(p)).reduce((s, k) => s + t[k], 0);
-  const starts = sum('start'), wins = sum('win');
-  const devName = k => k.replace('movil', 'Celular').replace('escritorio', 'Computador').replace(':vertical', ' vertical').replace(':horizontal', ' horizontal').replace(':app', ' (app)');
-  const reg = new Intl.DisplayNames(['es'], { type: 'region' });
-  app.innerHTML = `
-  <div class="kpis">
-    <div class="k"><b>${N(j.players)}</b><span>jugadores únicos</span></div>
-    <div class="k"><b>${N(t.session)}</b><span>visitas al juego</span></div>
-    <div class="k"><b>${N(starts)}</b><span>partidas iniciadas</span></div>
-    <div class="k"><b>${N(wins)}</b><span>niveles completados</span></div>
-    <div class="k"><b>${pct(wins, starts)}</b><span>partidas que terminan</span></div>
-    <div class="k"><b>${N(t.share)}</b><span>puntajes compartidos</span></div>
-    <div class="k"><b>${N(t.download)}</b><span>descargas de arte</span></div>
-    <div class="k"><b>${N(t.rank)}</b><span>registros en ranking</span></div>
-  </div>
-  <h2>Actividad diaria</h2><div class="card">${daily(j.daily)}</div>
-  <h2>Embudo por nivel</h2>
-  <div class="card"><table>
-    <tr><th>Nivel</th><th>Jugadores</th><th>Lo terminaron</th><th>% termina</th><th>Partidas</th><th>Muertes</th><th>Abandonos</th><th>Tiempo prom.</th><th>★ 1 / 2 / 3</th><th>En ranking</th></tr>
-    ${j.levels.map(l => `<tr><td>${LV[l.level]}</td><td>${N(l.players)}</td><td>${N(l.finishers)}</td><td>${pct(l.finishers, l.players)}</td><td>${N(l.starts)}</td>
-      <td>${N(l.deaths)}</td><td>${N(l.quits)}</td><td>${fmt(l.avgWinTime)}</td><td>${N(l.stars[1])} / ${N(l.stars[2])} / ${N(l.stars[3])}</td><td>${N(l.ranked)}</td></tr>`).join('')}
-  </table><div class="note">"Jugadores" cuenta personas distintas (aprox.). "Partidas" cuenta cada intento.</div></div>
-  <h2>Dónde mueren y abandonan</h2>
-  <div class="grid2">${j.levels.map(l => `<div class="card"><b style="color:#c9a46c">${LV[l.level]}</b>${heat(l)}
-    <div class="note"><span style="color:#e3a774">■</span> muertes &nbsp; <span style="color:#8fb0a6">■</span> abandonos desde la pausa</div></div>`).join('')}</div>
-  <h2>Audiencia</h2>
-  <div class="grid2">
-    <div class="card"><b style="color:#c9a46c">Dispositivos</b>${bars(j.devices, devName)}</div>
-    <div class="card"><b style="color:#c9a46c">Países</b>${bars(j.countries, c => { try { return reg.of(c.toUpperCase()); } catch (e) { return c; } })}</div>
-    <div class="card"><b style="color:#c9a46c">De dónde llegan</b>${bars(j.referrers, r => r === 'directo' ? 'Directo / link compartido' : r)}</div>
-    <div class="card"><b style="color:#c9a46c">Arte descargado</b>${bars(j.downloads, d => d.replace('fondo_', 'Fondo ').replace('portada', 'Portada'))}</div>
-  </div>
-  <p class="note">Métricas anónimas: cada navegador tiene un identificador aleatorio y solo se guardan conteos. ${j.protected ? '' : 'Este panel aún no tiene clave (variable STATS_KEY en Vercel).'}</p>`;
-  document.getElementById('upd').textContent = 'Datos anónimos · actualizado ' + new Date().toLocaleString('es-CL');
+
+// --- Estrellas: barras 100% apiladas (ordinal) ---
+function starsCard(lv) {
+  const card = el('div', { class: 'card' }, el('h3', { text: 'Estrellas al terminar' }), el('p', { class: 'hint', text: '★ terminar · ★★ + 85% de los maquis · ★★★ + bajo el tiempo objetivo' }));
+  const legend = el('div', { class: 'legend' }, [1, 2, 3].map(n => el('span', { class: 'chip', style: 'cursor:default' }, el('i', { class: 'sq', style: 'background:' + STARC[n - 1] }), '★'.repeat(n))));
+  const rows = lv.filter(l => Object.values(l.stars).some(v => v));
+  const W = halfW(), L = W < 520 ? 110 : 215, R = 10, rowH = 30, H = rows.length * rowH + 4, iw = W - L - R;
+  const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Distribución de estrellas por nivel' });
+  rows.forEach((l, i) => {
+    const y = 2 + i * rowH, t = (l.stars[1] || 0) + (l.stars[2] || 0) + (l.stars[3] || 0);
+    svg.append(sv('text', { x: 0, y: y + 17, style: 'fill:var(--ink);font-size:12.5px' }, W < 520 ? slotShort(l.level) : slotName(l.level)));
+    let x0 = L;
+    [1, 2, 3].forEach(n => {
+      const v = l.stars[n] || 0; if (!v) return;
+      const w = v / t * iw - 2, g = sv('g', { tabindex: 0 });
+      g.append(sv('rect', { x: x0, y: y + 5, width: Math.max(2, w), height: 18, rx: 4, fill: STARC[n - 1] }));
+      if (w > 34) g.append(sv('text', { x: x0 + w / 2, y: y + 18, 'text-anchor': 'middle', style: 'fill:#fff;font-size:11px;font-weight:600' }, PS(v, t)));
+      const tf = ev => showTip(ev, slotName(l.level), [{ name: '★'.repeat(n), v: `${N(v)} (${PS(v, t)})`, c: STARC[n - 1] }]);
+      g.addEventListener('pointermove', tf); g.addEventListener('pointerleave', hideTip); g.addEventListener('focus', () => tf(tipAt(g))); g.addEventListener('blur', hideTip);
+      svg.append(g); x0 += w + 2;
+    });
+  });
+  if (!rows.length) card.append(el('p', { class: 'hint', text: 'Sin datos todavía.' })); else card.append(legend, svg);
+  return card;
+}
+// --- Tiempo promedio de victoria vs tiempo para la 3.ª estrella ---
+function timeCard(lv) {
+  const STAR_T = [33, 36, 39, 38];
+  const card = el('div', { class: 'card' }, el('h3', { text: 'Tiempo promedio para terminar' }), el('p', { class: 'hint', text: 'La marca vertical es el tiempo para ganar la 3.ª estrella (difícil: +4 s).' }));
+  const rows = lv.filter(l => l.avgWinTime);
+  const W = halfW(), L = W < 520 ? 110 : 215, R = 60, rowH = 30, H = rows.length * rowH + 4, iw = W - L - R;
+  const max = Math.max(60, ...rows.map(l => l.avgWinTime)) * 1.05;
+  const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Tiempo promedio por nivel' });
+  rows.forEach((l, i) => {
+    const y = 2 + i * rowH, tgt = STAR_T[SLOT_LEVEL[l.level]] + (SLOT_HARD[l.level] ? 4 : 0), w = l.avgWinTime / max * iw;
+    const g = sv('g', { tabindex: 0 });
+    g.append(sv('text', { x: 0, y: y + 17, style: 'fill:var(--ink);font-size:12.5px' }, W < 520 ? slotShort(l.level) : slotName(l.level)));
+    g.append(sv('rect', { x: L, y: y + 7, width: w, height: 14, rx: 4, fill: 'var(--s4)' }));
+    g.append(sv('line', { x1: L + tgt / max * iw, x2: L + tgt / max * iw, y1: y + 2, y2: y + 26, stroke: 'var(--ink)', 'stroke-width': 2 }));
+    g.append(sv('text', { x: L + Math.max(w, tgt / max * iw) + 6, y: y + 18, style: 'fill:var(--ink)' }, fmtT(l.avgWinTime)));
+    const tf = ev => showTip(ev, slotName(l.level), [{ name: 'Promedio', v: fmtT(l.avgWinTime), c: 'var(--s4)' }, { name: '3.ª estrella', v: fmtT(tgt) }]);
+    g.addEventListener('pointermove', tf); g.addEventListener('pointerleave', hideTip); g.addEventListener('focus', () => tf(tipAt(g))); g.addEventListener('blur', hideTip);
+    svg.append(g);
+  });
+  card.append(rows.length ? svg : el('p', { class: 'hint', text: 'Sin datos todavía.' }));
+  return card;
+}
+
+// --- Tabla ordenable ---
+function levelTable(lv) {
+  const cols = [
+    { k: 'level', h: 'Nivel', v: l => l.level, f: l => slotName(l.level) },
+    { k: 'players', h: 'Jugadores', v: l => l.players, f: l => N(l.players) },
+    { k: 'rate', h: '% termina', v: l => l.players ? l.finishers / l.players : -1, f: l => PS(l.finishers, l.players) },
+    { k: 'starts', h: 'Partidas', v: l => l.starts, f: l => N(l.starts) },
+    { k: 'dpp', h: 'Muertes por partida', v: l => l.starts ? l.deaths / l.starts : -1, f: l => l.starts ? (l.deaths / l.starts).toFixed(2).replace('.', ',') : '—' },
+    { k: 'quits', h: 'Abandonos', v: l => l.quits, f: l => N(l.quits) },
+    { k: 'time', h: 'Tiempo prom.', v: l => l.avgWinTime ?? 1e9, f: l => fmtT(l.avgWinTime) },
+    { k: 'stars', h: 'Estrellas', v: l => { const t = (l.stars[1] || 0) + (l.stars[2] || 0) + (l.stars[3] || 0); return t ? (l.stars[3] || 0) / t : -1; }, f: null },
+    { k: 'ranked', h: 'En ranking', v: l => l.ranked, f: l => N(l.ranked) },
+  ];
+  const c = cols.find(x => x.k === S.sort.k) || cols[0];
+  const rows = [...lv].sort((a, b) => (c.v(a) - c.v(b)) * S.sort.dir);
+  const head = el('tr', {}, cols.map(col => el('th', { 'aria-sort': col.k === S.sort.k ? (S.sort.dir > 0 ? 'ascending' : 'descending') : 'none' },
+    el('button', { type: 'button', onclick: () => { S.sort = { k: col.k, dir: S.sort.k === col.k ? -S.sort.dir : (col.k === 'level' ? 1 : -1) }; render(); } }, col.h))));
+  const body = rows.map(l => el('tr', {}, cols.map(col => {
+    if (col.k !== 'stars') return el('td', { text: col.f(l) });
+    const t = (l.stars[1] || 0) + (l.stars[2] || 0) + (l.stars[3] || 0);
+    if (!t) return el('td', { text: '—' });
+    return el('td', { title: `★ ${l.stars[1] || 0} · ★★ ${l.stars[2] || 0} · ★★★ ${l.stars[3] || 0}` }, el('div', { class: 'mini' }, [1, 2, 3].map(n => (l.stars[n] || 0) ? el('span', { style: `width:${(l.stars[n] || 0) / t * 100}%;background:${STARC[n - 1]}` }) : null)));
+  })));
+  return el('div', { class: 'card tw' }, el('table', {}, el('thead', {}, head), el('tbody', {}, body)));
+}
+
+// --- Audiencia ---
+function groupDevices(d) {
+  const o = {};
+  for (const [k, v] of Object.entries(d || {})) {
+    const name = (k.startsWith('movil') ? 'Celular' : k.startsWith('tablet') ? 'Tablet' : k.startsWith('escritorio') ? 'Computador' : 'Otro') + (k.includes('vertical') ? ' vertical' : k.includes('horizontal') ? ' horizontal' : '');
+    o[name] = (o[name] || 0) + v;
+  }
+  return o;
+}
+function groupRefs(r) {
+  const o = {};
+  for (const [k, v] of Object.entries(r || {})) {
+    const name = /instagram/.test(k) ? 'Instagram' : /facebook|fb\./.test(k) ? 'Facebook' : /whatsapp|wa\.me/.test(k) ? 'WhatsApp' : /google/.test(k) ? 'Google' : /^t\.co$|twitter|x\.com/.test(k) ? 'X / Twitter' : k === 'directo' ? 'Directo o link compartido' : k;
+    o[name] = (o[name] || 0) + v;
+  }
+  return o;
+}
+function barList(title, hint, obj, color = 'var(--s1)') {
+  const rows = Object.entries(obj || {}).sort((a, b) => b[1] - a[1]).slice(0, 8), total = rows.reduce((s, r) => s + r[1], 0), top = rows[0] ? rows[0][1] : 1;
+  return el('div', { class: 'card' }, el('h3', { text: title }), hint ? el('p', { class: 'hint', text: hint }) : null,
+    rows.length ? el('div', { class: 'bl' }, rows.map(([k, v]) => {
+      const row = el('div', { class: 'br', tabindex: 0 }, el('em', { text: k, title: k }), el('div', { class: 'tr' }, el('span', { style: `width:${Math.max(2, v / top * 100)}%;background:${color}` })), el('b', {}, N(v), el('small', { text: PS(v, total) })));
+      const tf = ev => showTip(ev, title, [{ name: k, v: `${N(v)} · ${PS(v, total)}`, c: color }]);
+      row.addEventListener('pointermove', tf); row.addEventListener('pointerleave', hideTip); row.addEventListener('focus', () => tf(tipAt(row))); row.addEventListener('blur', hideTip);
+      return row;
+    })) : el('p', { class: 'hint', text: 'Sin datos todavía.' }));
+}
+function audience(j) {
+  const countries = {}; for (const [c, v] of Object.entries(j.countries || {})) { let n = c; try { n = reg ? reg.of(c.toUpperCase()) : c; } catch (e) {} countries[n] = v; }
+  const app = {}; for (const [k, v] of Object.entries(j.devices || {})) { const n = k.includes(':app') ? 'Desde el ícono instalado' : 'Desde el navegador'; app[n] = (app[n] || 0) + v; }
+  return el('div', { class: 'grid g3' },
+    barList('Dispositivo y orientación', 'Visitas según cómo sostienen la pantalla al entrar.', groupDevices(j.devices)),
+    barList('Cómo abren el juego', null, app),
+    barList('Países', null, countries),
+    barList('De dónde llegan', null, groupRefs(j.referrers)));
+}
+// --- Interacción ---
+function engagement(j, cur) {
+  const t = j.totals || {}, sumT = p => Object.keys(t).filter(k => k.startsWith(p)).reduce((s, k) => s + t[k], 0);
+  const per = {
+    'Vieron el ranking': sumT('ranking_view'), 'Guardaron su nombre': sumT('rank'), 'Compartieron su puntaje': sumT('share'),
+    'Abrieron la galería': t.gallery || 0, 'Descargaron arte': t.download || 0, 'Tocaron "girar a horizontal"': t.rotate || 0, 'Instalaron el juego': t.install || 0,
+  };
+  const dl = {}; for (const [k, v] of Object.entries(j.downloads || {})) { const n = k.replace(/_(movil|escritorio)$/, (m, a) => a === 'movil' ? ' · celular' : ' · escritorio').replace('fondo_', 'Fondo ').replace('conceptual', 'Arte conceptual').replace('personaje', 'Diseño de personaje').replace('splash', 'Splash art'); dl[n] = v; }
+  const shares = {}; for (const [k, v] of Object.entries(t)) { const m = k.match(/^share:L(\d+)$/); if (m) shares[slotName(+m[1])] = v; }
+  return el('div', { class: 'grid g3' },
+    barList('Acciones (desde el inicio)', 'Cuántas veces ocurrió cada acción.', per, 'var(--s4)'),
+    barList('Puntajes compartidos por nivel', null, shares, 'var(--s3)'),
+    barList('Arte descargado', null, dl, 'var(--s2)'));
+}
+
+// ---------- filtros ----------
+function setupFilters() {
+  const f = document.getElementById('filters'); f.hidden = false;
+  const bind = (id, getv, setv) => {
+    const seg = document.getElementById(id);
+    const paint = () => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(getv()))));
+    seg.addEventListener('click', ev => { const b = ev.target.closest('button'); if (!b) return; setv(b.dataset.v); paint(); render(); });
+    paint();
+  };
+  bind('fPeriod', () => S.period, v => { S.period = +v; localStorage.setItem('rpr-st-p', v); });
+  bind('fMode', () => S.mode, v => { S.mode = v; localStorage.setItem('rpr-st-m', v); });
 }
 function ask(msg) {
-  app.innerHTML = `<div class="msg">${msg}<form id="f"><input id="kk" type="password" placeholder="Clave del panel"><button>Entrar</button></form></div>`;
-  document.getElementById('f').onsubmit = e => { e.preventDefault(); localStorage.setItem('rpr-stats-key', document.getElementById('kk').value); location.search = ''; };
+  const inp = el('input', { type: 'password', placeholder: 'Clave del panel', 'aria-label': 'Clave del panel' });
+  const form = el('form', { class: 'key' }, inp, el('button', { text: 'Entrar' }));
+  form.addEventListener('submit', e => { e.preventDefault(); localStorage.setItem('rpr-stats-key', inp.value); location.search = ''; });
+  app.replaceChildren(el('div', { class: 'msg' }, el('div', { text: msg }), form));
 }
-fetch('/api/stats?key=' + encodeURIComponent(key), { cache: 'no-store' }).then(async r => {
-  const j = await r.json().catch(() => ({}));
-  if (r.status === 401) return ask('Ingresa la clave del panel de métricas.');
-  if (!r.ok) { app.innerHTML = `<div class="msg">${esc(j.error || 'No se pudieron cargar las métricas')}</div>`; return; }
-  render(j);
-}).catch(() => { app.innerHTML = '<div class="msg">Sin conexión con el servidor de métricas.</div>'; });
+function load() {
+  document.body.classList.add('loading');
+  fetch('/api/stats?key=' + encodeURIComponent(key), { cache: 'no-store' }).then(async r => {
+    const j = await r.json().catch(() => ({}));
+    document.body.classList.remove('loading');
+    if (r.status === 401) return ask('Ingresa la clave del panel de métricas.');
+    if (!r.ok) { app.replaceChildren(el('div', { class: 'msg', text: j.error || 'No se pudieron cargar las métricas' })); return; }
+    DATA = j; if (document.getElementById('filters').hidden) setupFilters(); render();
+  }).catch(() => { document.body.classList.remove('loading'); if (!DATA) app.replaceChildren(el('div', { class: 'msg', text: 'Sin conexión con el servidor de métricas.' })); });
+}
+document.getElementById('refresh').addEventListener('click', load);
+let rw = 0, rtm; window.addEventListener('resize', () => { clearTimeout(rtm); rtm = setTimeout(() => { if (DATA && Math.abs(app.clientWidth - rw) > 20) { rw = app.clientWidth; render(); } }, 200); });
+load();
 </script>
 </body>
 </html>

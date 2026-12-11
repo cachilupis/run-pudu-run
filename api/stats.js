@@ -12,7 +12,7 @@ export default async function handler(req, res) {
   if (!hasRedis) return res.status(503).json({ error: 'métricas no configuradas (falta Upstash Redis)' });
   try {
     const days = [];
-    for (let i = 29; i >= 0; i--) days.push(day(new Date(Date.now() - i * 864e5)));
+    for (let i = 59; i >= 0; i--) days.push(day(new Date(Date.now() - i * 864e5)));
     const cmds = [['PFCOUNT', 'rpr:u'], ['HGETALL', 'rpr:ev'], ['HGETALL', 'rpr:dev'], ['HGETALL', 'rpr:country'], ['HGETALL', 'rpr:ref'],
       ['HGETALL', 'rpr:wt'], ['HGETALL', 'rpr:wn'], ['HGETALL', 'rpr:dl']];
     days.forEach(d => cmds.push(['PFCOUNT', `rpr:u:${d}`], ['HGETALL', `rpr:ev:${d}`]));
@@ -23,7 +23,7 @@ export default async function handler(req, res) {
     const evo = obj(ev), wto = obj(wt), wno = obj(wn);
     const daily = days.map((d, i) => { const e = obj(r[8 + i * 2 + 1]); return { day: d, players: r[8 + i * 2],
       sessions: e.session || 0, starts: Object.keys(e).filter(k => k.startsWith('start')).reduce((s, k) => s + e[k], 0),
-      wins: Object.keys(e).filter(k => k.startsWith('win')).reduce((s, k) => s + e[k], 0) }; });
+      wins: Object.keys(e).filter(k => k.startsWith('win')).reduce((s, k) => s + e[k], 0), ev: e }; });
     const base = 8 + days.length * 2;
     const levels = [];
     for (let l = 0; l < LEVELS; l++) {
