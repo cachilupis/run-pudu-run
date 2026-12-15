@@ -3,6 +3,7 @@
 {
 const FONT = '"Alegreya", Georgia, serif';
 const WORLD_H = 720;        // alto del mundo jugable
+const ISL_TOP = 20;   // alto de las briznas de la isla sobre su línea de pisada
 const GY = 590;             // superficie del suelo
 const DEEP = 1800;          // hasta dónde se dibuja la tierra hacia abajo (pantallas verticales)
 
@@ -19,7 +20,7 @@ function computeSize() {
 }
 // Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
 // Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
-const ASSET_V = '?v=20261210a';
+const ASSET_V = '?v=20261215a';
 // Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
 const DEPTH_FX = !/[?&]noprof\b/.test(location.search);
 const HI = 2;
@@ -589,7 +590,7 @@ class Preload extends Phaser.Scene {
     ['g_mid','g_edgeL','g_edgeR','g_mid_ext','g_edgeL_ext','g_edgeR_ext','pillar','pillar_ext','island','block_a','block_b','block_c',
      'stump','fern','bush_big','bush_s','tuft_a','tuft_b','tuft_c','spikes_a','spikes_b','spike_c','spike_d',
      'pill','maqui','defeat_frame','rays_a','rays_b',
-     'cover_shadow','maqui_gold','soft_bush','soft_fern',
+     'cover_shadow','maqui_gold','soft_bush','soft_fern','dry_a','dry_b','dry_c',
      'fgx_vine','fgx_vine2','fgx_trees','fgx_trees_p','fol_0396','fol_0397','fol_0398','fol_0399','fol_0400','fol_0401']
       .forEach(k => this.load.image(k, A + k + '.png' + V));
     ['card_L0', 'card_L1', 'card_L2'].forEach(k => this.load.image(k, A + k + '.jpg' + V));
@@ -1084,15 +1085,15 @@ class Game extends Phaser.Scene {
     });
 
     // Suelo: tramo central repetible + bordes con su forma natural
-    const EL = 129, ER = 125, TOP = 6;
+    const EL = 129, ER = 125, TOP = 6, GRASS = 20, GH = 404;   // GRASS: briznas dibujadas sobre la superficie
     L.ground.forEach(([a, b]) => {
       const hasL = a > 0, hasR = b < L.width;
       const x0 = a + (hasL ? EL : 0), x1 = b - (hasR ? ER : 0);
-      const y0 = GY - TOP;
-      tint(this.add.tileSprite(x0, y0, x1 - x0, 384, 'g_mid').setOrigin(0).setDepth(12));
-      tint(this.add.tileSprite(x0, y0 + 383, x1 - x0, DEEP - y0, 'g_mid_ext').setOrigin(0).setDepth(12));
-      if (hasL) { tint(this.add.image(a, y0, 'g_edgeL').setOrigin(0).setDepth(12)); tint(this.add.tileSprite(a, y0 + 383, EL, DEEP - y0, 'g_edgeL_ext').setOrigin(0).setDepth(12)); }
-      if (hasR) { tint(this.add.image(x1, y0, 'g_edgeR').setOrigin(0).setDepth(12)); tint(this.add.tileSprite(x1, y0 + 383, ER, DEEP - y0, 'g_edgeR_ext').setOrigin(0).setDepth(12)); }
+      const y0 = GY - TOP - GRASS;
+      tint(this.add.tileSprite(x0, y0, x1 - x0, GH, 'g_mid').setOrigin(0).setDepth(12));
+      tint(this.add.tileSprite(x0, y0 + GH - 1, x1 - x0, DEEP - y0, 'g_mid_ext').setOrigin(0).setDepth(12));
+      if (hasL) { tint(this.add.image(a, y0, 'g_edgeL').setOrigin(0).setDepth(12)); tint(this.add.tileSprite(a, y0 + GH - 1, EL, DEEP - y0, 'g_edgeL_ext').setOrigin(0).setDepth(12)); }
+      if (hasR) { tint(this.add.image(x1, y0, 'g_edgeR').setOrigin(0).setDepth(12)); tint(this.add.tileSprite(x1, y0 + GH - 1, ER, DEEP - y0, 'g_edgeR_ext').setOrigin(0).setDepth(12)); }
       body(this.solids, a + 4, GY, b - a - 8, 260);
     });
 
@@ -1111,16 +1112,16 @@ class Game extends Phaser.Scene {
     this.roots = this.add.graphics().setDepth(13);
     this.rootDefs = [];
     L.islands.forEach(([x, y]) => {
-      tint(this.add.image(x, y, 'island').setOrigin(0.5, 0).setDepth(14));
+      tint(this.add.image(x, y - ISL_TOP, 'island').setOrigin(0.5, 0).setDepth(14));
       this.platPlants(x, y, 230);
       body(this.oneway, x - 108, y + 10, 216, 18);
       for (let i = 0; i < 6; i++) this.rootDefs.push({ x: x - 60 + i * 24 + ((i * 13) % 9), y: y + 108 - Math.abs(i - 2.5) * 12, len: 30 + ((i * 37) % 45), ph: i * 1.3 });
     });
     // Columnas que salen del precipicio
     L.pillars.forEach(([x, y]) => {
-      tint(this.add.image(x, y, 'pillar').setOrigin(0.5, 0).setDepth(14));
+      tint(this.add.image(x, y - 3, 'pillar').setOrigin(0.5, 0).setDepth(14));
       this.platPlants(x, y, 118);
-      tint(this.add.tileSprite(x, y + 376, 126, DEEP - y, 'pillar_ext').setOrigin(0.5, 0).setDepth(14));
+      tint(this.add.tileSprite(x, y + 376, 133, DEEP - y, 'pillar_ext').setOrigin(0.5, 0).setDepth(14));
       body(this.oneway, x - 54, y + 12, 108, 18);
     });
     // Bloques flotantes pequeños (sólidos)
@@ -1134,7 +1135,7 @@ class Game extends Phaser.Scene {
     // Plataformas móviles (isla): cuerpo inamovible que se desplaza; el pudú se mueve con ella al estar encima
     this.movers = this.physics.add.group({ allowGravity: false, immovable: true });
     this.moverList = (L.movers || []).map(([x, y, ax, ay, ms], i) => {
-      const img = tint(this.add.image(x, y, 'island').setOrigin(0.5, 0).setDepth(14));
+      const img = tint(this.add.image(x, y - ISL_TOP, 'island').setOrigin(0.5, 0).setDepth(14));
       const r = this.add.rectangle(x, y + 19, 216, 18).setVisible(false);
       this.movers.add(r);
       r.body.setAllowGravity(false).setImmovable(true);
@@ -1325,14 +1326,14 @@ class Game extends Phaser.Scene {
       put(tuft(), x, rnd.realInRange(0.8, front ? 1.3 : 1.75), front, rnd.frac() < 0.3);
     }
     // 2) racimos
-    const pick = () => { const r = rnd.frac(); return r < 0.34 ? tuft() : r < 0.56 ? 'fern' : r < 0.72 ? 'bush_s' : r < 0.86 ? 'soft_bush' : 'bush_big'; };
+    const pick = () => { const r = rnd.frac(); return r < 0.32 ? tuft() : r < 0.52 ? 'fern' : r < 0.66 ? 'bush_s' : r < 0.78 ? 'soft_bush' : r < 0.88 ? 'bush_big' : rnd.pick(['dry_a', 'dry_b', 'dry_c']); };
     let x = a + rnd.between(30, 120);
     while (x < b - 50) {
       const n = VEG ? rnd.between(3, 8) : rnd.between(2, 6);
       for (let i = 0; i < n && x < b - 50; i++) {
         if (!avoid(x)) {
-          const k = pick(), big = k === 'bush_big' || k === 'fern' || k === 'soft_bush';
-          const sc = k.startsWith('tuft') ? rnd.realInRange(1.3, 2.2) : big ? rnd.realInRange(0.6, 1.1) : rnd.realInRange(0.8, 1.3);
+          const k = pick(), big = k === 'bush_big' || k === 'fern' || k === 'soft_bush', dry = k.startsWith('dry');
+          const sc = k.startsWith('tuft') ? rnd.realInRange(1.3, 2.2) : dry ? rnd.realInRange(0.9, 1.4) : big ? rnd.realInRange(0.6, 1.1) : rnd.realInRange(0.8, 1.3);
           const front = k.startsWith('tuft') ? rnd.frac() < 0.3 : rnd.frac() < 0.08;
           put(k, x, sc, front, k.startsWith('tuft') || k === 'fern');
         }
@@ -1594,7 +1595,7 @@ class Game extends Phaser.Scene {
     for (const m of this.moverList) {
       // la imagen se dibuja donde quedó el cuerpo tras la física (igual que el pudú): sin desfase ni temblor
       const bx = m.r.body.center.x, by = m.r.body.center.y - 19;
-      m.img.setPosition(bx, by); m.plants.forEach(q => q.img.setPosition(bx + q.dx, by + q.dy));
+      m.img.setPosition(bx, by - ISL_TOP); m.plants.forEach(q => q.img.setPosition(bx + q.dx, by + q.dy));
       const a = (time / m.ms) * Math.PI * 2 + m.ph;
       const tx = m.x + m.ax * Math.sin(a), ty = m.y + m.ay * Math.sin(a);
       const b = m.r.body;
