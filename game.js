@@ -20,7 +20,7 @@ function computeSize() {
 }
 // Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
 // Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
-const ASSET_V = '?v=20261215c';
+const ASSET_V = '?v=20261215d';
 // Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
 const DEPTH_FX = !/[?&]noprof\b/.test(location.search);
 const HI = 2;
@@ -141,6 +141,10 @@ const LEVELS = [
       arc(7240, GY-180, 3, 55, 60); row(3860, 170, 3, 45);
     },
   },
+  // generado por tools/niveles.py (diseño + comprobador de saltos)
+  {"name": "Nivel 5 · Ascenso", "preview": true, "card": 0, "music": "m_main", "amb": "birds", "mood": "day", "width": 11400, "top": -1050, "sky": [6132649, 9224404], "skyFill": true, "bg": [["w1_far", 0.02], ["b2_clouds", 0.04, 7], ["w1_mount", 0.12], ["w1_trees", 0.3], ["w1_near", 0.55]], "rays": {"layer": "w1_mount", "peaks": [940, 2900], "y": 190, "flips": [false, true], "boost": 1.5}, "goal": 11000, "ground": [[0, 1500], [1800, 4350], [7480, 8700], [10300, 11400]], "islands": [[2560, 420, 560], [4250, -190, 620], [5660, -260, 400], [6260, -520, 380], [8400, 70, 300], [8600, -430, 520], [10010, -160, 380]], "blocks": [["a", 3420, 420], ["c", 3750, 270], ["a", 3420, 120], ["c", 3750, -30], ["a", 8020, 330], ["c", 8060, -180]], "movers": [[4960, -170, 130, 0, 3400, 300], [9160, 160, 0, 270, 3600, 280]], "crumbles": [["a", 6680, -380], ["b", 6870, -260], ["c", 7060, -140], ["a", 9070, -310], ["a", 9220, -310], ["a", 9370, -310], ["a", 9520, -310]], "pillars": [[7280, 40]], "stumps": [[0.9, 1100]], "spikes": [["spikes_a", 650], ["spikes_b", 2560], ["spike_c", 3080], ["spike_c", 4330, -180], ["spikes_b", 7720], ["spike_d", 10620]], "decor": [["bush_s", 300], ["fern", 900], ["bush_big", 2050], ["fern", 3250], ["bush_s", 7600], ["fern", 8400], ["bush_s", 10450]], "front": [[700, "fern"], [2900, "bush_big"], [7900, "fern"], [10700, "fern"]], "maquiPts": [[200, 530], [260, 530], [320, 530], [560, 440], [615, 362], [670, 362], [725, 440], [1020, 400], [1070, 348], [1120, 348], [1170, 400], [1440, 430], [1500, 381], [1560, 360], [1620, 381], [1680, 430], [2380, 340], [2440, 340], [2500, 340], [2560, 340], [2620, 340], [2680, 340], [2980, 390], [3030, 390], [3080, 390], [4183, 328], [3857, 298], [3531, 328], [3510, 178], [3585, 148], [3660, 178], [3660, 28], [3585, -2], [3510, 28], [3510, -122], [3585, -152], [3660, -122], [3828, -280], [3881, -310], [3934, -280], [4040, -260], [4100, -260], [4160, -260], [4420, -330], [4475, -330], [4530, -330], [4567, -275], [4620, -300], [4673, -275], [4880, -260], [4940, -260], [5000, -260], [5263, -350], [5350, -380], [5437, -350], [5880, -420], [5935, -505], [5990, -540], [6045, -505], [6100, -420], [6170, -600], [6230, -600], [6290, -600], [6680, -450], [6870, -330], [7060, -210], [7280, -40], [7560, 530], [7620, 530], [7680, 530], [7650, 390], [7710, 350], [7770, 390], [8020, 240], [8400, -20], [8340, -10], [8460, -10], [8060, -270], [8480, -510], [8600, -530], [8720, -510], [9160, 390], [9160, 250], [9160, 110], [9160, -30], [9070, -400], [9220, -400], [9370, -400], [9520, -400], [9580, -360], [9640, -417], [9700, -440], [9760, -417], [9820, -360], [9930, -240], [9990, -240], [10050, -240], [10200, -60], [10260, -95], [10320, -95], [10380, -60], [10400, 530], [10460, 530], [10520, 530], [10560, 380], [10620, 330], [10680, 380]], "wind": []},
+  // generado por tools/niveles.py (diseño + comprobador de saltos)
+  {"name": "Nivel 6 · La crecida", "preview": true, "card": 0, "music": "m_orilla", "amb": "amb_rain", "mood": "rain", "width": 12100, "sky": [5597562, 8229533], "skyFill": true, "tint": 12569302, "bgTint": 11451850, "playerTint": 15134197, "bg": [["w1_far", 0.02], ["b2_clouds", 0.05, 14], ["w1_mount", 0.12], ["w1_trees", 0.3], ["w1_near", 0.55]], "goal": 11850, "river": true, "flood": {"speed": 245, "delay": 1800, "start": -700}, "ground": [[0, 1700], [3540, 4600], [6800, 8200], [10000, 11100], [11420, 12100]], "islands": [[4950, 420, 300], [5550, 400, 560], [9500, 330, 360]], "blocks": [], "movers": [[6110, 330, 0, 120, 3000, 280]], "crumbles": [["b", 1830, 470], ["a", 1980, 470], ["b", 2130, 470], ["a", 2280, 470], ["b", 2430, 470], ["a", 2580, 470], ["b", 2730, 470], ["a", 2880, 470], ["b", 3030, 470], ["a", 3180, 470], ["b", 3330, 470], ["c", 11250, 460]], "pillars": [[6550, 440], [8450, 470], [8950, 400]], "stumps": [[0.9, 1350], [1.0, 7520]], "spikes": [["spikes_a", 900], ["spikes_b", 3820], ["spike_c", 4270], ["spikes_b", 5550, 410], ["spikes_a", 7150], ["spike_d", 7900], ["spikes_a", 10380], ["spike_c", 10720]], "decor": [["fern", 250], ["bush_s", 1150], ["bush_big", 3700], ["fern", 4450], ["bush_s", 6950], ["fern", 7700], ["bush_big", 10150], ["fern", 11600]], "front": [[600, "fern"], [4000, "bush_big"], [7300, "fern"], [11650, "fern"]], "maquiPts": [[200, 530], [260, 530], [320, 530], [830, 380], [880, 328], [930, 328], [980, 380], [1280, 370], [1330, 318], [1380, 318], [1430, 370], [1830, 400], [1980, 400], [2130, 400], [2280, 400], [2430, 400], [2580, 400], [2730, 400], [2880, 400], [3030, 400], [3180, 400], [3330, 400], [3760, 380], [3820, 330], [3880, 380], [4210, 380], [4270, 330], [4330, 380], [4633, 330], [4708, 300], [4783, 330], [5115, 315], [5185, 290], [5255, 315], [5470, 250], [5525, 198], [5580, 198], [5635, 250], [5840, 245], [5900, 220], [5960, 245], [6274, 240], [6363, 210], [6452, 240], [6060, 180], [6120, 180], [6180, 180], [7090, 380], [7150, 330], [7210, 380], [7470, 290], [7530, 240], [7590, 290], [7840, 380], [7900, 330], [7960, 380], [8229, 392], [8296, 372], [8363, 392], [8560, 250], [8630, 172], [8700, 140], [8770, 172], [8840, 250], [9060, 200], [9130, 129], [9200, 100], [9270, 129], [9340, 200], [9703, 259], [9789, 242], [9875, 242], [9961, 259], [10320, 390], [10380, 340], [10440, 390], [10660, 390], [10720, 340], [10780, 390], [11180, 380], [11250, 330], [11320, 380], [11500, 530], [11560, 530], [11620, 530]], "wind": [[5830, 6720, -170, 2000, 1600], [10150, 11000, -150, 1800, 1800]]},
 ];
 const PREVIEW = /[?&]lluvia\b/.test(location.search);
 const VEG = true;   // suelo frondoso (antes vista previa ?veg)
@@ -302,13 +306,14 @@ window.addEventListener('rpr-rotate-fail', () => { if (PORTRAIT()) rotateHint();
 // ---------- Puntaje ----------
 // Terminar el nivel: 1000 · cada maqui: 50 · tiempo: 20 puntos por cada segundo bajo el "tiempo par" del nivel.
 // La misma fórmula se recalcula en el servidor (api/scores.js), así el ranking no depende del número que envía el navegador.
-const PAR = [90, 95, 100];
+const PAR = [90, 95, 100, 100, 150, 130];   // por nivel (índice de LEVELS)
 function calcScore(level, maquis, seconds) { return 1000 + maquis * 50 + Math.max(0, Math.round((PAR[level] - seconds) * 20)); }
 function fmtTime(sec) { const m = Math.floor(sec / 60), s = sec - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); }
 // Id anónimo por navegador: sirve para el ranking (una marca por jugador) y para métricas agregadas
 const UID = (() => { let u = store('rpr-uid'); if (!u || !/^[a-z0-9]{8,24}$/.test(u)) { u = (Date.now().toString(36) + Math.random().toString(36).slice(2, 10)).slice(0, 18); store('rpr-uid', u); } return u; })();
 // Métricas anónimas (sin datos personales): inicio de nivel, muertes, victorias, abandonos, compartidos, descargas
 function track(e, data = {}) {
+  if (data.level !== undefined && data.level >= PUB * 2) return;   // niveles en vista previa: sin métricas
   try {
     const payload = JSON.stringify({ uid: UID, e, ...data });
     if (navigator.sendBeacon && navigator.sendBeacon('/api/event', payload)) return;
@@ -385,7 +390,7 @@ const slotName = slot => { const [l, h] = slotLevel(slot); return LEVELS[l].name
 const MAX_STARS = () => PUB * 3 * 2;
 // ---------- Estrellas (maquis dorados) por nivel ----------
 // ★ terminar · ★ al menos 85% de los maquis · ★ bajo el tiempo objetivo
-const STAR_T = [33, 36, 39, 38];
+const STAR_T = [33, 36, 39, 38, 80, 62];
 const STAR_PCT = 0.85;
 function starsFor(r) { return 1 + (r.maquis >= Math.ceil(r.total * STAR_PCT) ? 1 : 0) + (r.time <= STAR_T[r.level] + (r.hard ? 4 : 0) ? 1 : 0); }
 const Stars = {
@@ -605,7 +610,8 @@ class Preload extends Phaser.Scene {
     this.registry.set('muted', store('rpr-muted') === '1');
     let ref = ''; try { const h = document.referrer && new URL(document.referrer).hostname; if (h && h !== location.hostname) ref = h.replace(/^www\./, ''); } catch (e) {}
     track('session', { dev: (IS_TOUCH() ? 'movil' : 'escritorio') + ':' + (innerHeight > innerWidth ? 'vertical' : 'horizontal') + (STANDALONE() ? ':app' : ''), ref });
-    const go = () => this.scene.start('Menu');
+    const q = location.search.match(/[?&]nivel=(\d+)/), li = q ? +q[1] - 1 : -1;
+    const go = () => LEVELS[li] ? this.scene.start('Game', { level: li, hard: /[?&]dificil\b/.test(location.search) }) : this.scene.start('Menu');
     if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('700 20px Alegreya'), document.fonts.load('500 16px Alegreya')]).then(go, go); else go();
   }
 }
@@ -1037,7 +1043,8 @@ class Game extends Phaser.Scene {
     this.state = 'play'; this.maquis = 0;
     track('start', { level: this.slot });
     this.registry.set('wantMusic', L.music); this.registry.set('wantAmb', L.amb);
-    this.physics.world.setBounds(0, -600, L.width, DEEP + 600);
+    this.top = L.top === undefined ? null : L.top;   // niveles altos: la cámara sube con el pudú hasta aquí
+    this.physics.world.setBounds(0, (this.top ?? 0) - 600, L.width, DEEP + 600 - (this.top ?? 0));
     this.physics.world.gravity.y = PHYS.gravity;
 
     // ---- Fondo: cielo + capas de parallax ----
@@ -1054,6 +1061,15 @@ class Game extends Phaser.Scene {
       .setOrigin(0).setScrollFactor(0).setDepth(9);
     this.makeAmbient();
     this.fogs = []; this.fgDeep = [];
+    if (L.top !== undefined) {
+      // niveles altos en pantalla vertical: neblina que tapa el borde inferior del fondo al subir
+      if (!this.textures.exists('lowMist')) {
+        const t = this.textures.createCanvas('lowMist', 4, 256), c = t.getContext(), gr = c.createLinearGradient(0, 0, 0, 256);
+        gr.addColorStop(0, 'rgba(150,182,190,0)'); gr.addColorStop(0.35, 'rgba(150,182,190,0.85)'); gr.addColorStop(1, 'rgba(120,152,160,1)');
+        c.fillStyle = gr; c.fillRect(0, 0, 4, 256); t.refresh();
+      }
+      this.lowMist = this.add.image(0, 0, 'lowMist').setOrigin(0, 0).setScrollFactor(0).setDepth(8.5).setAlpha(0);
+    }
 
     // ---- Mundo ----
     this.solids = this.physics.add.staticGroup();
@@ -1111,11 +1127,12 @@ class Game extends Phaser.Scene {
     // Islas flotantes (se atraviesan desde abajo) con raíces colgantes
     this.roots = this.add.graphics().setDepth(13);
     this.rootDefs = [];
-    L.islands.forEach(([x, y]) => {
-      tint(this.add.image(x, y - ISL_TOP, 'island').setOrigin(0.5, 0).setDepth(14));
-      this.platPlants(x, y, 230);
-      body(this.oneway, x - 108, y + 10, 216, 18);
-      for (let i = 0; i < 6; i++) this.rootDefs.push({ x: x - 60 + i * 24 + ((i * 13) % 9), y: y + 108 - Math.abs(i - 2.5) * 12, len: 30 + ((i * 37) % 45), ph: i * 1.3 });
+    L.islands.forEach(([x, y, w = 256]) => {
+      this.islandArt(x, y, w).forEach(o => tint(o));
+      this.platPlants(x, y, w - 26);
+      body(this.oneway, x - (w - 40) / 2, y + 10, w - 40, 18);
+      const nr = Math.round(6 * w / 256);
+      for (let i = 0; i < nr; i++) this.rootDefs.push({ x: x - (w / 2 - 68) + i * ((w - 136) / Math.max(1, nr - 1)) + ((i * 13) % 9), y: y + 108 - Math.abs(i - (nr - 1) / 2) * 60 / nr, len: 30 + ((i * 37) % 45), ph: i * 1.3 });
     });
     // Columnas que salen del precipicio
     L.pillars.forEach(([x, y]) => {
@@ -1134,13 +1151,14 @@ class Game extends Phaser.Scene {
 
     // Plataformas móviles (isla): cuerpo inamovible que se desplaza; el pudú se mueve con ella al estar encima
     this.movers = this.physics.add.group({ allowGravity: false, immovable: true });
-    this.moverList = (L.movers || []).map(([x, y, ax, ay, ms], i) => {
-      const img = tint(this.add.image(x, y - ISL_TOP, 'island').setOrigin(0.5, 0).setDepth(14));
-      const r = this.add.rectangle(x, y + 19, 216, 18).setVisible(false);
+    this.moverList = (L.movers || []).map(([x, y, ax, ay, ms, w = 256], i) => {
+      const parts = this.islandArt(x, y, w).map(o => tint(o)), img = parts[0];
+      parts.forEach(o => { o.dx0 = o.x - x; });
+      const r = this.add.rectangle(x, y + 19, w - 40, 18).setVisible(false);
       this.movers.add(r);
       r.body.setAllowGravity(false).setImmovable(true);
       const c = r.body.checkCollision; c.down = c.left = c.right = false;
-      return { r, img, x, y, ax, ay, ms: this.hard ? ms * 0.7 : ms, ph: i * 1.7, plants: this.platPlants(x, y, 230) };
+      return { r, img, parts, x, y, ax, ay, ms: this.hard ? ms * 0.7 : ms, ph: i * 1.7, plants: this.platPlants(x, y, w - 26) };
     });
     // Bloques que se desmoronan: tiemblan al pisarlos, caen y reaparecen
     this.crumbles = this.physics.add.staticGroup();
@@ -1155,8 +1173,9 @@ class Game extends Phaser.Scene {
     const spikes = L.spikes.slice();
     if (this.hard) {
       // maquis cerca del suelo: nunca poner una espina debajo
-      const low = []; L.maquis((x, y, n, dx = 60) => { for (let i = 0; i < n; i++) if (y > GY - 120) low.push(x + i * dx); },
+      const low = []; if (L.maquis) L.maquis((x, y, n, dx = 60) => { for (let i = 0; i < n; i++) if (y > GY - 120) low.push(x + i * dx); },
         (x, y, n, dx = 55, h = 90) => { for (let i = 0; i < n; i++) { const t = n > 1 ? i / (n - 1) : 0.5; if (y - Math.sin(t * Math.PI) * h > GY - 120) low.push(x + i * dx); } });
+      (L.maquiPts || []).forEach(([x, y]) => { if (y > GY - 120) low.push(x); });
       const busy = [...L.spikes.map(s => s[1]), ...L.stumps.map(s => s[1]), ...(L.decor || []).filter(d => d[0] === 'bush_big').map(d => d[1]), ...low];
       let last = -9999;
       for (const [a, b] of L.ground) for (let x = a + 260; x < b - 260; x += 60) {
@@ -1169,10 +1188,10 @@ class Game extends Phaser.Scene {
     this.frontPlants();
     // Espinas: arbustos de ramas secas. Un halo cálido que respira y un leve temblor avisan que pinchan
     const THORN = { spikes_a: 'thorn_b', spikes_b: 'thorn_a', spike_c: 'thorn_c', spike_d: 'thorn_c' };
-    spikes.forEach(([k, x], i) => {
-      const halo = this.add.image(x, GY - 14, 'glow').setScale(0.62, 0.34).setDepth(12.9).setTint(0xff6a3d).setAlpha(0.13);
+    spikes.forEach(([k, x, sy = GY], i) => {
+      const halo = this.add.image(x, sy - 14, 'glow').setScale(0.62, 0.34).setDepth(12.9).setTint(0xff6a3d).setAlpha(0.13);
       this.tweens.add({ targets: halo, alpha: 0.26, duration: 1100 + (i % 3) * 170, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: (i * 380) % 1000 });
-      const img = this.add.image(x, GY + 8, THORN[k] || 'thorn_a').setOrigin(0.5, 1).setDepth(13).setFlipX(k === 'spike_d');
+      const img = this.add.image(x, sy + 8, THORN[k] || 'thorn_a').setOrigin(0.5, 1).setDepth(sy === GY ? 13 : 14.6).setFlipX(k === 'spike_d');
       if (L.tint) img.setTint(L.mood === 'rain' ? 0xd2d8dc : 0xd6b9e0);
       const shiver = () => this.tweens.add({ targets: img, angle: { from: -1.3, to: 1.3 }, duration: 80, yoyo: true, repeat: 2, ease: 'Sine.inOut', onComplete: () => img.setAngle(0) });
       this.time.addEvent({ delay: 2800 + (i * 733) % 1800, startAt: (i * 977) % 2400, loop: true, callback: shiver });
@@ -1185,7 +1204,8 @@ class Game extends Phaser.Scene {
     const pts = [];
     const row = (x, y, n, dx = 60) => { for (let i = 0; i < n; i++) pts.push([x + i * dx, y]); };
     const arc = (x, y, n, dx = 55, h = 90) => { for (let i = 0; i < n; i++) { const t = n > 1 ? i / (n - 1) : 0.5; pts.push([x + i * dx, y - Math.sin(t * Math.PI) * h]); } };
-    L.maquis(row, arc);
+    if (L.maquis) L.maquis(row, arc);
+    if (L.maquiPts) pts.push(...L.maquiPts);
     pts.forEach(([x, y]) => {
       const halo = this.add.image(x, y, 'glow').setScale(0.3).setDepth(14.5).setBlendMode('ADD').setTint(0xa86bff).setAlpha(0.42);
       this.tweens.add({ targets: halo, alpha: 0.7, scale: 0.36, duration: 1300 + (x % 500), yoyo: true, repeat: -1, ease: 'Sine.inOut' });
@@ -1194,6 +1214,46 @@ class Game extends Phaser.Scene {
       this.maquiGroup.add(m); m.body.setSize(32, 32);
       this.tweens.add({ targets: [m, halo], y: y - 6, duration: 900 + (x % 300), yoyo: true, repeat: -1, ease: 'Sine.inOut' });
       this.maquiTotal++;
+    });
+
+    // Río en el fondo de los precipicios
+    if (L.river) {
+      const g = this.add.graphics().setDepth(10.5);
+      L.ground.forEach(([, b], i) => {
+        const nx = L.ground[i + 1]; if (!nx) return;
+        const a = b - 40, w = nx[0] - b + 80, wy = GY + 175;
+        g.fillStyle(0x24485a, 0.92).fillRect(a, wy, w, DEEP - wy);
+        g.fillStyle(0x6f9fb6, 0.5).fillRect(a, wy, w, 5);
+        g.fillStyle(0x9cc3d4, 0.25).fillRect(a, wy + 12, w, 3);
+      });
+    }
+    // Crecida: una masa de agua que avanza desde la izquierda a ritmo constante después del primer movimiento
+    this.flood = null;
+    if (L.flood) {
+      const fl = L.flood;
+      this.flood = { x: fl.start ?? -700, v: fl.speed * (this.hard ? 1.12 : 1), wait: fl.delay ?? 1500, g: this.add.graphics().setDepth(22) };
+      if (!this.textures.exists('floodEdge')) {
+        const t = this.textures.createCanvas('floodEdge', 128, 8), c = t.getContext(), gr = c.createLinearGradient(0, 0, 128, 0);
+        gr.addColorStop(0, 'rgba(80,165,215,0.75)'); gr.addColorStop(0.45, 'rgba(80,165,215,0.25)'); gr.addColorStop(1, 'rgba(80,165,215,0)');
+        c.fillStyle = gr; c.fillRect(0, 0, 128, 8); t.refresh();
+      }
+      this.floodEdge = this.add.image(0, 0, 'floodEdge').setOrigin(0, 0).setScrollFactor(0).setDepth(48).setAlpha(0);
+      this.floodSpray = this.add.particles(0, 0, 'dot', { x: { onEmit: () => this.flood.x + Phaser.Math.Between(-10, 14) }, y: { onEmit: () => Phaser.Math.Between(this.sprayTop || GY - 260, GY + 40) }, speedX: { min: 40, max: 160 }, speedY: { min: -220, max: -60 }, gravityY: 600, lifespan: 600,
+        scale: { start: 0.7, end: 0.1 }, alpha: { start: 0.7, end: 0 }, tint: [0xdff2fa, 0x9fd0e6], frequency: 30, quantity: 2, emitting: false }).setDepth(22.5);
+      this.events.once('shutdown', () => this.sound.removeByKey('river'));
+    }
+    // Viento en contra: [desde, hasta, cuánto frena en el aire (px/s), ms con ráfaga, ms en calma]
+    this.winds = (L.wind || []).map(([a, b, push, on = 2000, off = 1500], i) => {
+      const y0 = (this.top ?? 0) + 40, streaks = this.add.particles(0, 0, 'drop', {
+        x: { min: a, max: b + 400 }, y: { min: y0, max: GY - 10 }, rotate: 96, speedX: { min: -1250, max: -850 }, speedY: { min: 30, max: 90 },
+        lifespan: 800, scaleX: 1.3, scaleY: { min: 1.8, max: 3 }, alpha: { start: 0.7, end: 0 }, tint: 0xf2f7fa, frequency: 14, quantity: 3, emitting: false,
+      }).setDepth(16.5);
+      const leaves = this.add.particles(0, 0, 'leaf', {
+        x: { min: a + 100, max: b + 400 }, y: { min: y0 + 100, max: GY - 30 }, speedX: { min: -760, max: -480 }, speedY: { min: -60, max: 80 },
+        rotate: { start: 0, end: 720 }, lifespan: 1400, scale: { min: 0.8, max: 1.3 }, alpha: { start: 0.9, end: 0.2 }, frequency: 120, emitting: false,
+        tint: L.mood === 'rain' ? 0x9fb0a0 : 0xffffff,
+      }).setDepth(16.6);
+      return { a, b, push, on, off, ph: i * 700, streaks, leaves, active: false };
     });
 
     // Meta
@@ -1310,7 +1370,7 @@ class Game extends Phaser.Scene {
   // Delante del pudú solo matas bajas, y nunca sobre espinas ni la meta.
   scatterPlants(a, b) {
     const L = this.L, rnd = new Phaser.Math.RandomDataGenerator([L.name + a]);
-    const near = (x, d) => (this.spikesAll || L.spikes).some(([, hx]) => Math.abs(x - hx) < d) || Math.abs(x - L.goal) < d + 30;
+    const near = (x, d) => (this.spikesAll || L.spikes).some(([, hx, hy = GY]) => hy === GY && Math.abs(x - hx) < d) || Math.abs(x - L.goal) < d + 30;
     const avoid = x => near(x, 110) || L.stumps.some(([, sx]) => Math.abs(x - sx) < 70);
     const frontTint = L.tint ? (L.mood === 'rain' ? 0x7f8f9e : 0x7d78b8) : 0xb9cbc4;
     const mul = (c1, c2) => ((((c1 >> 16) & 255) * ((c2 >> 16) & 255) / 255) << 16) | ((((c1 >> 8) & 255) * ((c2 >> 8) & 255) / 255) << 8) | ((c1 & 255) * (c2 & 255) / 255);
@@ -1398,6 +1458,20 @@ class Game extends Phaser.Scene {
     for (let i = 0, n = w > 180 ? 4 : 2; i < n; i++) add(tuft(), rnd.realInRange(-half * 0.85, half * 0.85), rnd.realInRange(1.1, 1.6), false);
     add(tuft(), -half * rnd.realInRange(0.72, 0.92), rnd.realInRange(1.1, 1.45), true);
     add(tuft(), half * rnd.realInRange(0.72, 0.92), rnd.realInRange(1.1, 1.45), true);
+    return out;
+  }
+
+  // Isla de cualquier ancho: piezas superpuestas (espejadas y con panza más o menos honda) para que no se note el corte
+  islandArt(x, y, w, depth = 14) {
+    if (w <= 260) return [this.add.image(x, y - ISL_TOP, 'island').setOrigin(0.5, 0).setDepth(depth)];
+    const rnd = new Phaser.Math.RandomDataGenerator(['isl' + x + '_' + y]), n = Math.ceil((w - 256) / 150) + 1, step = (w - 256) / (n - 1), out = [];
+    for (let i = 0; i < n; i++) {
+      const edge = i === 0 || i === n - 1;
+      const img = this.add.image(x - (w - 256) / 2 + i * step, y - ISL_TOP, 'island').setOrigin(0.5, 0)
+        .setFlipX(i === n - 1 ? true : i === 0 ? false : rnd.frac() < 0.5).setScale(1, edge ? 1 : rnd.realInRange(0.78, 1.08))
+        .setDepth(depth + (edge ? 0.02 : 0.01 * (i % 2)));
+      out.push(img);
+    }
     return out;
   }
 
@@ -1609,12 +1683,56 @@ class Game extends Phaser.Scene {
     for (const m of this.moverList) {
       // la imagen se dibuja donde quedó el cuerpo tras la física (igual que el pudú): sin desfase ni temblor
       const bx = m.r.body.center.x, by = m.r.body.center.y - 19;
-      m.img.setPosition(bx, by - ISL_TOP); m.plants.forEach(q => q.img.setPosition(bx + q.dx, by + q.dy));
+      m.parts.forEach(o => o.setPosition(bx + o.dx0, by - ISL_TOP)); m.plants.forEach(q => q.img.setPosition(bx + q.dx, by + q.dy));
       const a = (time / m.ms) * Math.PI * 2 + m.ph;
       const tx = m.x + m.ax * Math.sin(a), ty = m.y + m.ay * Math.sin(a);
       const b = m.r.body;
       m.dx = m.px === undefined ? 0 : b.x - m.px; m.dy = m.py === undefined ? 0 : b.y - m.py; m.px = b.x; m.py = b.y;
       b.setVelocity((tx - b.center.x) / s, (ty + 19 - b.center.y) / s);
+    }
+  }
+  // Ráfagas: se avisan medio segundo antes con líneas tenues; durante la ráfaga, líneas densas y hojas
+  updateWind(time) {
+    for (const z of this.winds || []) {
+      const T = z.on + z.off, t = (time + z.ph) % T;
+      z.active = t < z.on;
+      const warn = t > T - 550;
+      z.streaks.emitting = z.active || warn; z.streaks.frequency = z.active ? 16 : 70;
+      z.leaves.emitting = z.active;
+    }
+  }
+  updateFlood(time, dt) {
+    const f = this.flood, p = this.player, cam = this.cameras.main, W = this.vw, H = this.vh;
+    if (this.state === 'play' && this.started) {
+      if (f.wait > 0) f.wait -= dt; else f.x += f.v * Math.min(dt, 100) / 1000;
+      if (p.x - 30 < f.x) this.die();
+    }
+    // masa de agua: superficie con oleaje, cresta que se adelanta y frente con espuma (no una cortina de arriba abajo)
+    const g = f.g, t = time / 1000, x0 = cam.scrollX - 60, bot = this.camY + H + 80, sy = 250 + Math.sin(t * 1.3) * 6;
+    g.clear();
+    if (f.x > x0) {
+      const surf = [], front = [];
+      for (let x = x0; x < f.x - 70; x += 36) surf.push({ x, y: sy + Math.sin(x * 0.012 + t * 2.2) * 8 + Math.sin(x * 0.031 - t * 3.1) * 4 });
+      surf.push({ x: f.x - 46, y: sy - 16 + Math.sin(t * 3) * 4 }, { x: f.x - 8, y: sy - 10 }, { x: f.x + 16, y: sy + 8 });
+      for (let y = sy + 30; y <= bot; y += 22) {
+        const k = 1 - Math.min(1, (y - sy) / 360);
+        front.push({ x: f.x + 16 * k + Math.sin(y * 0.02 + t * 2.6) * 10 + Math.sin(y * 0.055 - t * 4.1) * 4, y });
+      }
+      const body = [{ x: x0, y: bot }, ...surf, ...front, { x: x0, y: bot }];
+      g.fillStyle(0x2f6480, 0.74).fillPoints(body, true);
+      g.fillStyle(0x86bdd4, 0.22).fillPoints([...surf, ...surf.slice().reverse().map(q => ({ x: q.x, y: q.y + 46 }))], true);
+      g.lineStyle(5, 0xdcf0f8, 0.6).strokePoints(surf);
+      g.lineStyle(7, 0xdcf0f8, 0.55).strokePoints([surf[surf.length - 1], ...front]);
+      g.lineStyle(3, 0xffffff, 0.4).strokePoints(front.map(q => ({ x: q.x - 12, y: q.y })));
+      this.floodSpray.emitting = true; this.sprayTop = sy - 20;
+    } else this.floodSpray.emitting = false;
+    // aviso: el borde izquierdo de la pantalla se tiñe de agua a medida que la crecida se acerca, y se oye el río
+    const danger = this.state === 'play' ? Phaser.Math.Clamp(1 - (p.x - f.x - 160) / 700, 0, 1) : 0;
+    this.floodEdge.setDisplaySize(W * 0.24, H).setAlpha(danger * 0.95);
+    if (!this.registry.get('muted') && this.started) {
+      let snd = this.sound.get('river');
+      if (!snd) { snd = this.sound.add('river', { loop: true, volume: 0 }); snd.play(); }
+      snd.setVolume(this.state === 'play' ? 0.12 + danger * 0.55 : 0);
     }
   }
   // Cámara: zoom R con origen arriba-izquierda; todo se trabaja en coordenadas lógicas (vw × vh).
@@ -1633,20 +1751,31 @@ class Game extends Phaser.Scene {
     let sx = cam.scrollX + (target - cam.scrollX) * k;
     sx = Phaser.Math.Clamp(sx, 0, Math.max(0, this.L.width - vw));
     cam.scrollX = Math.round(sx * R) / R;
-    cam.scrollY = this.camY;
+    if (this.top !== null) {
+      // niveles altos: zona muerta vertical (el pudú entre el 36 % y el 60 % del alto); nunca baja del encuadre normal
+      const H = this.vh, sy = p.y - this.camY;
+      let ty = this.camY;
+      if (snap) ty = p.y - H * 0.58; else if (sy < H * 0.36) ty = p.y - H * 0.36; else if (sy > H * 0.6) ty = p.y - H * 0.6;
+      const kk = snap ? 1 : 1 - Math.pow(1 - 0.1, dt / 16.7);
+      this.camY = Phaser.Math.Clamp(this.camY + (ty - this.camY) * kk, this.top, this.baseCamY);
+    }
+    cam.scrollY = Math.round(this.camY * R) / R;
   }
+  // cuánto subió la cámara respecto del encuadre normal (0 en niveles planos)
+  get lift() { return this.top === null ? 0 : Math.max(0, this.baseCamY - this.camY); }
   layout() {
     const W = this.vw, H = this.vh;
     zoomCam(this);
     this.below = H > WORLD_H ? Math.min(300, (H - WORLD_H) * 0.45) : 0;
-    const camY = this.camY = WORLD_H + this.below - H;
+    const camY = this.baseCamY = WORLD_H + this.below - H;
+    if (this.top === null || this.camY === undefined) this.camY = camY; else this.camY = Phaser.Math.Clamp(this.camY, this.top, camY);
     this.cameras.main.removeBounds();
-    const baseY = H - this.below;               // borde inferior de las capas de fondo (en pantalla)
+    const baseY = this.baseY = H - this.below;  // borde inferior de las capas de fondo (en pantalla)
     // en pantallas verticales las capas crecen para cubrir todo el alto (sin franja vacía de cielo)
     const layerH = Math.max(WORLD_H, baseY);
     this.layerTop = baseY - layerH; this.layerScale = layerH / WORLD_H;
     this.layers.forEach(l => { l.ts.setPosition(0, baseY).setSize(W, layerH); l.ts.tileScaleX = l.ts.tileScaleY = layerH / 540; });
-    (this.fogs || []).forEach(f => { const h = layerH * f.h; f.ts.setPosition(0, this.layerTop + layerH * f.y).setSize(W, h); f.ts.tileScaleX = f.ts.tileScaleY = h / 256; });
+    (this.fogs || []).forEach(f => { const h = layerH * f.h; f.y0 = this.layerTop + layerH * f.y; f.ts.setPosition(0, f.y0).setSize(W, h); f.ts.tileScaleX = f.ts.tileScaleY = h / 256; });
     // los matorrales bajos nunca suben más allá de la línea del suelo (no tapan por dónde se corre)
     // el follaje bajo asoma solo hasta poco más abajo de la línea del suelo (no tapa por dónde se corre)
     (this.fgDeep || []).forEach(o => {
@@ -1671,9 +1800,13 @@ class Game extends Phaser.Scene {
       this.fgShade.setPosition(0, H + 2).setDisplaySize(W, Math.max(80, H - (GY - camY) + 60));
     }
     this.skyFill.clear();
-    if (this.L.skyFill) this.skyFill.fillGradientStyle(this.L.sky[0], this.L.sky[0], this.L.sky[1], this.L.sky[1], 1).fillRect(0, 0, W, baseY);
-    this.skyFill.fillStyle(0x020606, 1).fillRect(0, baseY - 2, W, H);
+    if (this.top !== null) this.skyFill.fillGradientStyle(this.L.sky[0], this.L.sky[0], this.L.sky[1], this.L.sky[1], 1).fillRect(0, 0, W, H);   // al subir, las capas bajan y se ve cielo
+    else {
+      if (this.L.skyFill) this.skyFill.fillGradientStyle(this.L.sky[0], this.L.sky[0], this.L.sky[1], this.L.sky[1], 1).fillRect(0, 0, W, baseY);
+      this.skyFill.fillStyle(0x020606, 1).fillRect(0, baseY - 2, W, H);
+    }
     this.veil.setSize(W, H);
+    if (this.lowMist) this.lowMist.setPosition(0, baseY - 330).setDisplaySize(W, Math.max(0, H - baseY) + 340).setVisible(this.below > 0);
     this.raysScale = this.layerScale;
     if (this.leaves) this.leaves.setPosition(0, Math.max(0, this.layerTop - 40));
     const U = this.U, m = 18 * U, cy = m + 18 * U;
@@ -1787,6 +1920,15 @@ class Game extends Phaser.Scene {
     const dts = this.game.loop.delta / 1000;
     for (const l of this.layers) { l.off += l.drift * dts; l.ts.tilePositionX = (cam.scrollX * l.f + l.off) / l.ts.tileScaleX; }
     for (const f of this.fogs || []) { f.off += f.drift * dts; f.ts.tilePositionX = (cam.scrollX * f.f + f.off) / f.ts.tileScaleX; }
+    if (this.top !== null) {
+      // al subir, el fondo lejano queda fijo y el follaje cercano se desvanece (el pudú queda sobre las copas);
+      // mover las capas dejaría a la vista el borde recto de arriba de cada imagen. Lo de primer plano también se va.
+      const lift = this.lift, n = this.layers.length;
+      this.layers.forEach((l, i) => { if (i === n - 1) l.ts.setAlpha(1 - Phaser.Math.Clamp(lift / 320, 0, 1)); else if (i === n - 2) l.ts.setAlpha(1 - 0.45 * Phaser.Math.Clamp(lift / 600, 0, 1)); });
+      const fade = Phaser.Math.Clamp(1 - lift / 260, 0, 1);
+      if (this.lowMist) this.lowMist.setAlpha(Phaser.Math.Clamp(lift / 220, 0, 1));
+      for (const o of this.fgDeep || []) { if (o.a0 === undefined) o.a0 = o.alpha; o.setAlpha(o.a0 * fade).setVisible(fade > 0.01); }
+    }
     if (this.rayGroups) {
       const mount = this.layers.find(l => l.k === this.L.rays.layer).ts, k = mount.tileScaleX, W = this.vw, ry = this.L.rays.y;
       this.rayGroups.forEach((g, i) => {
@@ -1808,6 +1950,8 @@ class Game extends Phaser.Scene {
         c.draw(g, 10);
       }
     }
+    this.updateWind(time);
+    if (this.flood) this.updateFlood(time, dt);
     if (this.state !== 'play') return;
     this.pollTouch();
     const p = this.player, b = p.body, k = this.keys, s = dt / 1000;
@@ -1838,6 +1982,13 @@ class Game extends Phaser.Scene {
       p.setFlipX(dir < 0);
     } else if (grounded) { const d = PHYS.decel * s; vx = Math.abs(vx) <= d ? 0 : vx - Math.sign(vx) * d; }
     else vx *= 0.985;
+    // ráfaga en contra: en el aire el pudú avanza más lento (y si no empuja, el viento lo devuelve)
+    const w = !grounded && this.winds.find(z => z.active && p.x > z.a && p.x < z.b);
+    if (w) {
+      const cap = PHYS.maxRun + w.push;
+      if (vx > cap) vx = Math.max(cap, vx - 1600 * s);
+      if (dir === 0) vx += w.push * 2.2 * s;
+    }
     b.setVelocityX(Phaser.Math.Clamp(vx, -PHYS.maxRun, PHYS.maxRun));
 
     if (time - this.lastJumpPress < PHYS.bufferMs && time - this.lastGrounded < this.coyote) {
