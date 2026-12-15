@@ -20,7 +20,7 @@ function computeSize() {
 }
 // Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
 // Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
-const ASSET_V = '?v=20261215b';
+const ASSET_V = '?v=20261215c';
 // Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
 const DEPTH_FX = !/[?&]noprof\b/.test(location.search);
 const HI = 2;
@@ -1216,7 +1216,7 @@ class Game extends Phaser.Scene {
     p.setCollideWorldBounds(true); p.play('idle');
     this.physics.add.collider(p, this.solids);
     this.physics.add.collider(p, this.oneway);
-    this.physics.add.collider(p, this.movers);
+    // las plataformas móviles no usan el colisionador de Arcade: rideMover posa y arrastra al pudú cada cuadro
     this.physics.add.collider(p, this.crumbles, (pl, r) => { if (pl.body.blocked.down || pl.body.touching.down) this.crumble(r); });
     this.physics.add.overlap(p, this.hazards, () => this.die());
     this.physics.add.overlap(p, this.maquiGroup, (pl, m) => this.collect(m));
@@ -1583,13 +1583,21 @@ class Game extends Phaser.Scene {
     } });
   }
   rideMover() {
-    const b = this.player.body;
-    if (!this.moverList || b.velocity.y < -60 || this.state !== 'play') return false;
+    const p = this.player, b = p.body, prevB = this.prevBottom === undefined ? b.bottom : this.prevBottom;
+    if (!this.moverList || this.state !== 'play' || b.velocity.y < -60) return false;
     for (const m of this.moverList) {
       const r = m.r.body;
-      if (b.right > r.left + 6 && b.left < r.right - 6 && b.bottom > r.top - 12 && b.bottom < r.top + 16) {
-        const d = r.top - b.bottom; this.player.y += d; b.y += d;
-        if (b.velocity.y > r.velocity.y) b.velocity.y = r.velocity.y;
+      if (b.right <= r.left + 6 || b.left >= r.right - 6) continue;
+      const standing = b.bottom > r.top - 12 && b.bottom < r.top + 16;
+      // cayendo rápido puede cruzar la superficie entre un cuadro y otro: se detecta por dónde estaban sus patas antes
+      const crossing = b.velocity.y >= 0 && prevB <= r.top - (m.dy || 0) + 6 && b.bottom >= r.top - 12;
+      if (standing || crossing) {
+        // la plataforma lleva al pudú: lo posa en su superficie y le suma el desplazamiento de la isla en este cuadro
+        const d = r.top - b.bottom, dx = m.dx || 0;
+        // se mueve el sprite y el cuerpo, y también sus posiciones previas: si no, Arcade vuelve a sumar el salto al sprite (iba al doble de rápido)
+        p.y += d; b.y += d; b.prev.y += d; b.prevFrame.y += d;
+        p.x += dx; b.x += dx; b.prev.x += dx; b.prevFrame.x += dx;
+        b.velocity.y = r.velocity.y;
         return true;
       }
     }
@@ -1605,6 +1613,7 @@ class Game extends Phaser.Scene {
       const a = (time / m.ms) * Math.PI * 2 + m.ph;
       const tx = m.x + m.ax * Math.sin(a), ty = m.y + m.ay * Math.sin(a);
       const b = m.r.body;
+      m.dx = m.px === undefined ? 0 : b.x - m.px; m.dy = m.py === undefined ? 0 : b.y - m.py; m.px = b.x; m.py = b.y;
       b.setVelocity((tx - b.center.x) / s, (ty + 19 - b.center.y) / s);
     }
   }
@@ -1817,7 +1826,7 @@ class Game extends Phaser.Scene {
     // solo "blocked": los overlaps (maquis, espinas, meta) también marcan "touching" y daban saltos infinitos
     // sobre una plataforma móvil el pudú queda pegado a su superficie (antes perdía el contacto
     // un cuadro sí y otro no al bajar la plataforma, y la animación "saltaba")
-    const grounded = b.blocked.down || this.rideMover();
+    const onMover = this.rideMover(), grounded = b.blocked.down || onMover;
     if (grounded) { this.lastGrounded = time; this.airJumpsLeft = this.maxAir; }
     if (jumpDown && !this.jumpHeld) this.lastJumpPress = time;
 
@@ -1861,6 +1870,7 @@ class Game extends Phaser.Scene {
       if (this.stepT <= 0) { playSfx(this, SFX.step, { volume: 0.22, rate: 0.9 + Math.random() * 0.2 }); this.stepT = 300; }
     } else p.play('idle', true);
 
+    this.prevBottom = b.bottom;
     if (p.y > WORLD_H + 220) this.die();
   }
 }
