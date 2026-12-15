@@ -28,14 +28,29 @@ save(crop(tight((1250, 545, 1548, 780))), 'fern.png')
 save(crop(tight((1540, 495, 1815, 780))), 'bush_big.png')
 save(crop(tight((1820, 650, 2012, 780))), 'bush_s.png')
 save(crop(tight((310, 395, 402, 522))), 'tuft_a.png'); save(crop(tight((520, 450, 610, 520))), 'tuft_b.png'); save(crop(tight((134, 465, 204, 525))), 'tuft_c.png')
-# nuevas: arbustos de ramas secas
-save(crop(tight((1100, 895, 1280, 1040))), 'dry_a.png')
-save(crop(tight((1285, 895, 1480, 1040))), 'dry_b.png')
-save(crop(tight((1570, 935, 1655, 1040))), 'dry_c.png')
 # versiones suaves (borde difuso, algo transparentes) para capas delanteras
 for src, dst in [('bush_big', 'soft_bush'), ('fern', 'soft_fern')]:
     im = Image.open(A + src + '.png'); r, g, b, a = im.split()
     a = a.filter(ImageFilter.GaussianBlur(2)).point(lambda v: int(v * 0.74))
     im = Image.merge('RGBA', (r, g, b, a)).filter(ImageFilter.GaussianBlur(0.8)); save(im, dst + '.png')
-for n in ['g_mid','g_edgeL','g_edgeR','pillar','island','stump','fern','bush_big','bush_s','dry_a','dry_b','dry_c','block_a']:
+for n in ['g_mid','g_edgeL','g_edgeR','pillar','island','stump','fern','bush_big','bush_s','block_a']:
     print(n, Image.open(A + n + '.png').size)
+# ---- espinas: los arbustos de ramas secas, a tamaño de juego y con un realce sutil
+def thorn(box, width, name):
+    b = tight(box); c = T.crop(b); k = width / c.width
+    c = c.resize((round(c.width * k), round(c.height * k)), Image.LANCZOS)
+    a = np.array(c).astype(np.float32); rgb, al = a[..., :3], a[..., 3:4] / 255
+    lum = rgb.mean(-1, keepdims=True)
+    warm = np.clip((rgb[..., 0:1] - rgb[..., 2:3]) / 40, 0, 1)          # ramas pardas, no el pasto de la base
+    rgb = rgb + warm * (np.array([34, 6, -4]) + (rgb - lum) * 0.35)      # pardo un poco más rojizo y saturado
+    # contorno cálido muy fino para que la silueta se lea sobre fondos oscuros
+    A8 = Image.fromarray((al[..., 0] * 255).astype(np.uint8))
+    ring = np.array(A8.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(0.6))).astype(np.float32)[..., None] / 255
+    ring = np.clip(ring - al, 0, 1) * 0.45 * (0.4 + 0.6 * np.clip(warm * 1.5, 0, 1))
+    out_a = al + ring * (1 - al)
+    out_rgb = (rgb * al + np.array([214, 132, 96]) * ring * (1 - al)) / np.maximum(out_a, 1e-3)
+    o = np.concatenate([np.clip(out_rgb, 0, 255), out_a * 255], -1).astype(np.uint8)
+    save(Image.fromarray(o), name + '.png'); print(name, o.shape[1::-1])
+thorn((1100, 895, 1280, 1040), 108, 'thorn_a')
+thorn((1285, 895, 1480, 1040), 114, 'thorn_b')
+thorn((1570, 935, 1655, 1040), 58, 'thorn_c')

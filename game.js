@@ -20,7 +20,7 @@ function computeSize() {
 }
 // Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
 // Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
-const ASSET_V = '?v=20261215a';
+const ASSET_V = '?v=20261215b';
 // Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
 const DEPTH_FX = !/[?&]noprof\b/.test(location.search);
 const HI = 2;
@@ -590,7 +590,7 @@ class Preload extends Phaser.Scene {
     ['g_mid','g_edgeL','g_edgeR','g_mid_ext','g_edgeL_ext','g_edgeR_ext','pillar','pillar_ext','island','block_a','block_b','block_c',
      'stump','fern','bush_big','bush_s','tuft_a','tuft_b','tuft_c','spikes_a','spikes_b','spike_c','spike_d',
      'pill','maqui','defeat_frame','rays_a','rays_b',
-     'cover_shadow','maqui_gold','soft_bush','soft_fern','dry_a','dry_b','dry_c',
+     'cover_shadow','maqui_gold','soft_bush','soft_fern','thorn_a','thorn_b','thorn_c',
      'fgx_vine','fgx_vine2','fgx_trees','fgx_trees_p','fol_0396','fol_0397','fol_0398','fol_0399','fol_0400','fol_0401']
       .forEach(k => this.load.image(k, A + k + '.png' + V));
     ['card_L0', 'card_L1', 'card_L2'].forEach(k => this.load.image(k, A + k + '.jpg' + V));
@@ -1167,11 +1167,17 @@ class Game extends Phaser.Scene {
     this.spikesAll = spikes;
     L.ground.forEach(([a, b]) => this.scatterPlants(a, b));   // después de las espinas: la vegetación las respeta
     this.frontPlants();
-    spikes.forEach(([k, x]) => {
-      const img = this.add.image(x, GY + 6, k).setOrigin(0.5, 1).setScale(1.1).setDepth(13);
-      if (L.tint) img.setTint(L.mood === 'rain' ? 0xc3cdd6 : 0xc9a9d8);
-      const w = img.displayWidth * 0.6, h = img.displayHeight * 0.55;
-      body(this.hazards, x - w / 2, img.y - img.displayHeight + 4, w, h);
+    // Espinas: arbustos de ramas secas. Un halo cálido que respira y un leve temblor avisan que pinchan
+    const THORN = { spikes_a: 'thorn_b', spikes_b: 'thorn_a', spike_c: 'thorn_c', spike_d: 'thorn_c' };
+    spikes.forEach(([k, x], i) => {
+      const halo = this.add.image(x, GY - 14, 'glow').setScale(0.62, 0.34).setDepth(12.9).setTint(0xff6a3d).setAlpha(0.13);
+      this.tweens.add({ targets: halo, alpha: 0.26, duration: 1100 + (i % 3) * 170, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: (i * 380) % 1000 });
+      const img = this.add.image(x, GY + 8, THORN[k] || 'thorn_a').setOrigin(0.5, 1).setDepth(13).setFlipX(k === 'spike_d');
+      if (L.tint) img.setTint(L.mood === 'rain' ? 0xd2d8dc : 0xd6b9e0);
+      const shiver = () => this.tweens.add({ targets: img, angle: { from: -1.3, to: 1.3 }, duration: 80, yoyo: true, repeat: 2, ease: 'Sine.inOut', onComplete: () => img.setAngle(0) });
+      this.time.addEvent({ delay: 2800 + (i * 733) % 1800, startAt: (i * 977) % 2400, loop: true, callback: shiver });
+      const w = img.displayWidth * 0.62, top = img.y - img.displayHeight * 0.6;
+      body(this.hazards, x - w / 2, top, w, img.displayHeight * 0.5);
     });
 
     // Maquis
@@ -1326,14 +1332,14 @@ class Game extends Phaser.Scene {
       put(tuft(), x, rnd.realInRange(0.8, front ? 1.3 : 1.75), front, rnd.frac() < 0.3);
     }
     // 2) racimos
-    const pick = () => { const r = rnd.frac(); return r < 0.32 ? tuft() : r < 0.52 ? 'fern' : r < 0.66 ? 'bush_s' : r < 0.78 ? 'soft_bush' : r < 0.88 ? 'bush_big' : rnd.pick(['dry_a', 'dry_b', 'dry_c']); };
+    const pick = () => { const r = rnd.frac(); return r < 0.34 ? tuft() : r < 0.56 ? 'fern' : r < 0.72 ? 'bush_s' : r < 0.86 ? 'soft_bush' : 'bush_big'; };
     let x = a + rnd.between(30, 120);
     while (x < b - 50) {
       const n = VEG ? rnd.between(3, 8) : rnd.between(2, 6);
       for (let i = 0; i < n && x < b - 50; i++) {
         if (!avoid(x)) {
-          const k = pick(), big = k === 'bush_big' || k === 'fern' || k === 'soft_bush', dry = k.startsWith('dry');
-          const sc = k.startsWith('tuft') ? rnd.realInRange(1.3, 2.2) : dry ? rnd.realInRange(0.9, 1.4) : big ? rnd.realInRange(0.6, 1.1) : rnd.realInRange(0.8, 1.3);
+          const k = pick(), big = k === 'bush_big' || k === 'fern' || k === 'soft_bush';
+          const sc = k.startsWith('tuft') ? rnd.realInRange(1.3, 2.2) : big ? rnd.realInRange(0.6, 1.1) : rnd.realInRange(0.8, 1.3);
           const front = k.startsWith('tuft') ? rnd.frac() < 0.3 : rnd.frac() < 0.08;
           put(k, x, sc, front, k.startsWith('tuft') || k === 'fern');
         }
