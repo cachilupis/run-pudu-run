@@ -21,7 +21,7 @@ function computeSize() {
 }
 // Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
 // Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
-const ASSET_V = '?v=20261215h';
+const ASSET_V = '?v=20261216a';
 // Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
 const DEPTH_FX = !/[?&]noprof\b/.test(location.search);
 const HI = 2;
@@ -156,7 +156,7 @@ const NEW_FLAG = (() => {
     return localStorage.getItem('rpr-nuevos') === '1';
   } catch (e) { return false; }
 })();
-const PREVIEW = !PROD || NEW_FLAG || /[?&]lluvia\b/.test(location.search);   // en la rama de desarrollo siempre se ven
+const PREVIEW = true;   // provisorio: niveles 5 y 6 visibles para todos mientras se prueban (antes: !PROD || NEW_FLAG)
 const VEG = true;   // suelo frondoso (antes vista previa ?veg)
 const PLAY = LEVELS.filter(l => !l.preview || PREVIEW).length;   // niveles visibles en el menú
 const PUB = LEVELS.filter(l => !l.preview).length;               // niveles con ranking/estrellas oficiales
