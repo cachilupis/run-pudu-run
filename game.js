@@ -21,7 +21,7 @@ function computeSize() {
 }
 // Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
 // Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
-const ASSET_V = '?v=20261215g';
+const ASSET_V = '?v=20261215h';
 // Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
 const DEPTH_FX = !/[?&]noprof\b/.test(location.search);
 const HI = 2;
@@ -148,7 +148,15 @@ const LEVELS = [
   {"name": "Nivel 6 · La crecida", "preview": true, "card": 0, "music": "m_orilla", "amb": "amb_rain", "mood": "rain", "width": 11200, "top": -1750, "sky": [5597562, 8229533], "skyFill": true, "tint": 12569302, "bgTint": 11451850, "playerTint": 15134197, "bg": [["w1_far", 0.02], ["b2_clouds", 0.05, 14], ["w1_mount", 0.12], ["w1_trees", 0.3], ["w1_near", 0.55]], "goal": 10650, "goalY": -1140, "flood": {"rise": 38, "delay": 2500, "start": 850, "max": -1000}, "ground": [[0, 1600]], "islands": [[1900, 470, 380], [2860, 260, 520], [4050, -40, 380], [5050, -330, 440], [6560, -520, 360], [8250, -850, 600], [8900, -1110, 300], [10450, -1150, 960]], "blocks": [["a", 7050, -720]], "movers": [[4520, -150, 0, 130, 3200, 280], [7600, -760, 140, 0, 3400, 300]], "crumbles": [["a", 3270, 170], ["b", 3420, 120], ["c", 3570, 70], ["b", 9250, -1080], ["a", 9400, -1080], ["b", 9550, -1080], ["a", 9700, -1080]], "pillars": [[2350, 360], [5600, -420], [6010, -480]], "stumps": [[0.9, 1260]], "spikes": [["spikes_a", 820], ["spikes_b", 2860, 270], ["spike_c", 8250, -840]], "decor": [["fern", 250], ["bush_s", 1100]], "front": [[600, "fern"]], "maquiPts": [[200, 530], [260, 530], [320, 530], [750, 380], [800, 328], [850, 328], [900, 380], [1190, 370], [1240, 318], [1290, 318], [1340, 370], [1618, 380], [1663, 350], [1708, 380], [2108, 272], [2183, 242], [2258, 272], [2440, 170], [2512, 140], [2584, 170], [4250, -240], [4310, -270], [4370, -240], [4675, -420], [4745, -450], [4815, -420], [5299, -508], [5398, -538], [5497, -508], [5704, -568], [5805, -598], [5906, -568], [6120, -610], [6232, -640], [6344, -610], [6766, -812], [6859, -842], [6952, -812], [7140, -850], [7216, -880], [7292, -850], [7887, -940], [7920, -970], [7953, -940], [8570, -1200], [8650, -1230], [8730, -1200], [2700, 180], [2770, 180], [2840, 180], [2910, 180], [3270, 90], [3420, 90], [3570, 90], [3950, -110], [4010, -110], [4070, -110], [4520, -330], [4520, -410], [4520, -490], [4950, -400], [5010, -400], [5070, -400], [6500, -590], [6560, -590], [6620, -590], [8100, -920], [8170, -920], [8240, -920], [8310, -920], [9250, -1150], [9400, -1150], [9550, -1150], [9700, -1150], [10100, -1260], [10170, -1302], [10240, -1320], [10310, -1302], [10380, -1260]], "wind": [[5260, 6420, -170, 2000, 1500]]},
 ];
 const PROD = location.hostname === 'run-pudu-run.vercel.app';    // el juego público
-const PREVIEW = !PROD || /[?&]lluvia\b/.test(location.search);     // en la rama de desarrollo los niveles nuevos aparecen en el menú
+// ?nuevos activa los niveles en prueba en este dispositivo (queda guardado); ?nuevos=0 los vuelve a ocultar
+const NEW_FLAG = (() => {
+  try {
+    const q = location.search.match(/[?&]nuevos(=0)?\b/);
+    if (q) { if (q[1]) localStorage.removeItem('rpr-nuevos'); else localStorage.setItem('rpr-nuevos', '1'); }
+    return localStorage.getItem('rpr-nuevos') === '1';
+  } catch (e) { return false; }
+})();
+const PREVIEW = !PROD || NEW_FLAG || /[?&]lluvia\b/.test(location.search);   // en la rama de desarrollo siempre se ven
 const VEG = true;   // suelo frondoso (antes vista previa ?veg)
 const PLAY = LEVELS.filter(l => !l.preview || PREVIEW).length;   // niveles visibles en el menú
 const PUB = LEVELS.filter(l => !l.preview).length;               // niveles con ranking/estrellas oficiales
