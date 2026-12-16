@@ -21,7 +21,7 @@ function computeSize() {
 }
 // Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
 // Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
-const ASSET_V = '?v=20261215e';
+const ASSET_V = '?v=20261215f';
 // Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
 const DEPTH_FX = !/[?&]noprof\b/.test(location.search);
 const HI = 2;
@@ -45,7 +45,7 @@ const PHYS = {
 };
 
 // ---------- Animaciones provisorias (frames del sprite de carrera) ----------
-const ANIM = { run: [0,1,2,3,4,5,6,7,8,9,10], idle: [6], jump: [8], fall: [10] };
+const ANIM = { run: [0,1,2,3,4,5,6,7,8,9,10], idle: [6], jump: [7, 8], apex: [9], fall: [10] };
 
 // ---------- Niveles ----------
 const LEVELS = [
@@ -557,6 +557,43 @@ class ButtonGroup {
 }
 
 // ---------- Texturas generadas (brillo, aves, partículas) ----------
+// Distorsión bajo el agua (WebGL): ondula lo que queda bajo la línea del agua; los botones táctiles quedan fuera
+const WATER_FRAG = `
+precision mediump float;
+uniform sampler2D uMainSampler;
+uniform vec2 uRes;
+uniform float uTime;
+uniform float uWater;      // línea del agua, fracción desde arriba (>1: no hay agua en pantalla)
+uniform float uAmp;        // amplitud en píxeles del lienzo
+uniform vec3 uEx0; uniform vec3 uEx1; uniform vec3 uEx2;   // círculos excluidos (x, y desde arriba, r) en píxeles
+varying vec2 outTexCoord;
+float inC(vec2 q, vec3 c) { return step(length(q - c.xy), c.z); }
+void main() {
+  vec2 uv = outTexCoord;
+  float top = 1.0 - uv.y;
+  float d = top - uWater;
+  vec2 q = vec2(uv.x * uRes.x, top * uRes.y);
+  float ex = max(inC(q, uEx0), max(inC(q, uEx1), inC(q, uEx2)));
+  if (d <= 0.0 || ex > 0.5) { gl_FragColor = texture2D(uMainSampler, uv); return; }
+  float k = smoothstep(0.0, 0.035, d) * (0.65 + 0.35 * smoothstep(0.0, 0.4, d));
+  float py = top * uRes.y, px = uv.x * uRes.x;
+  float ox = sin(py * 0.045 + uTime * 2.1) * 1.0 + sin(py * 0.13 - uTime * 3.3) * 0.45 + sin(px * 0.012 + uTime * 0.9) * 0.3;
+  float oy = sin(px * 0.028 + uTime * 1.6) * 0.5;
+  vec2 off = vec2(ox, oy) * uAmp * k / uRes;
+  vec2 suv = uv + off;
+  if (1.0 - suv.y < uWater) suv.y = uv.y;   // no traer al agua lo que está sobre la superficie
+  gl_FragColor = texture2D(uMainSampler, suv);
+}`;
+const WaterFX = typeof Phaser !== 'undefined' && Phaser.Renderer && Phaser.Renderer.WebGL ? class extends Phaser.Renderer.WebGL.Pipelines.PostFXPipeline {
+  constructor(game) { super({ game, name: 'WaterFX', fragShader: WATER_FRAG }); this.water = 2; this.t = 0; this.ex = [[-99, -99, 0], [-99, -99, 0], [-99, -99, 0]]; }
+  onDraw(target) {
+    // los uniformes se cargan aquí: en las instancias de post-FX de cámara no llega onPreRender
+    this.set2f('uRes', this.renderer.width, this.renderer.height); this.set1f('uTime', this.t); this.set1f('uWater', this.water);
+    this.set1f('uAmp', (this.amp || 3) * RES()); this.ex.forEach((e, i) => this.set3f('uEx' + i, e[0], e[1], e[2]));
+    this.bindAndDraw(target);
+  }
+} : null;
+
 function makeWaterTextures(scene) {
   const T = scene.textures; if (T.exists('waterBody')) return;
   const rnd = new Phaser.Math.RandomDataGenerator(['agua']);
@@ -645,7 +682,8 @@ class Preload extends Phaser.Scene {
   }
   create() {
     const mk = (key, frames, rate, repeat) => this.anims.create({ key, frames: this.anims.generateFrameNumbers('pudu', { frames }), frameRate: rate, repeat });
-    mk('run', ANIM.run, 12, -1);   // 12 fps: la cadencia original del dibujo (a 60 Hz cada dibujo dura 5 refrescos parejos) mk('idle', ANIM.idle, 1, -1); mk('jump', ANIM.jump, 1, 0); mk('fall', ANIM.fall, 1, 0);
+    // 12 fps: la cadencia original del dibujo (a 60 Hz cada dibujo dura 5 refrescos parejos)
+    mk('run', ANIM.run, 12, -1); mk('idle', ANIM.idle, 1, -1); mk('jump', ANIM.jump, 12, 0); mk('apex', ANIM.apex, 1, 0); mk('fall', ANIM.fall, 1, 0);
     makeTextures(this);
     this.registry.set('muted', store('rpr-muted') === '1');
     let ref = ''; try { const h = document.referrer && new URL(document.referrer).hostname; if (h && h !== location.hostname) ref = h.replace(/^www\./, ''); } catch (e) {}
@@ -1284,6 +1322,11 @@ class Game extends Phaser.Scene {
         speedX: { min: -40, max: -12 }, speedY: { min: -4, max: 4 }, rotate: { min: 0, max: 360 }, lifespan: 3200, scale: { min: 0.7, max: 1.1 },
         alpha: { start: 0.85, end: 0 }, tint: 0x6f7f5c, frequency: 420 }).setDepth(22.15);
       this.events.once('shutdown', () => this.sound.removeByKey('river'));
+      if (WaterFX && this.renderer.type === Phaser.WEBGL) {
+        if (!this.renderer.pipelines.postPipelineClasses.has('WaterFX')) this.renderer.pipelines.addPostPipeline('WaterFX', WaterFX);
+        this.cameras.main.setPostPipeline('WaterFX');
+        this.waterFX = this.cameras.main.getPostPipeline('WaterFX');
+      }
     }
     // Viento en contra: [desde, hasta, cuánto frena en el aire (px/s), ms con ráfaga, ms en calma]
     this.winds = (L.wind || []).map(([a, b, push, on = 2000, off = 1500], i) => {
@@ -1313,10 +1356,16 @@ class Game extends Phaser.Scene {
 
     // Pudú
     const p = this.player = this.physics.add.sprite(120, GY - 120, 'pudu', 6).setScale(0.9).setDepth(20);
-    if (L.playerTint) p.setTint(L.playerTint);
+    p.setVisible(false);
+    // el dibujo del pudú va aparte: puede estirarse, aplastarse, inclinarse y girar sin cambiar la caja de colisión
+    const pv = this.pv = this.add.sprite(p.x, p.y, 'pudu', 6).setOrigin(0.5, 200 / 208).setScale(0.9).setDepth(20);
+    if (L.playerTint) pv.setTint(L.playerTint);
+    this.sq = { x: 1, y: 1 }; this.tilt = 0; this.spin = 0; this.spinDir = 1; this.airVy = 0;
+    this.events.on('postupdate', this.syncPudu, this);
+    this.events.once('shutdown', () => this.events.off('postupdate', this.syncPudu, this));
     p.body.setSize(62, 138).setOffset((177 - 62) / 2, 200 - 138);
     p.body.setMaxVelocity(PHYS.maxRun, PHYS.maxFall);
-    p.setCollideWorldBounds(true); p.play('idle');
+    p.setCollideWorldBounds(true); pv.play('idle');
     this.physics.add.collider(p, this.solids);
     this.physics.add.collider(p, this.oneway);
     // las plataformas móviles no usan el colisionador de Arcade: rideMover posa y arrastra al pudú cada cuadro
@@ -1726,6 +1775,21 @@ class Game extends Phaser.Scene {
       b.setVelocity((tx - b.center.x) / s, (ty + 19 - b.center.y) / s);
     }
   }
+  // Dibujo del pudú: sigue al cuerpo físico ya actualizado (postupdate) y suma la animación procedural
+  syncPudu(time, dt) {
+    const p = this.player, pv = this.pv, b = p.body; if (!pv || !pv.active) return;
+    const k = 1 - Math.pow(0.82, (dt || 16.7) / 16.7);          // vuelta suave a la forma normal
+    this.sq.x += (1 - this.sq.x) * k; this.sq.y += (1 - this.sq.y) * k;
+    const idle = this.state === 'play' && pv.anims.currentAnim && pv.anims.currentAnim.key === 'idle';
+    const breath = idle ? 1 + Math.sin(time / 1000 * 2.6) * 0.014 : 1;
+    pv.setScale(0.9 * this.sq.x * (2 - breath), 0.9 * this.sq.y * breath);
+    if (this.state === 'dead') { pv.setPosition(p.x, b.bottom); return; }
+    pv.setPosition(p.x, b.bottom).setFlipX(p.flipX);
+    if (this.spin > 0) this.spin = Math.max(0, this.spin - (dt || 16.7) / 420);
+    const spinA = this.spin > 0 ? (1 - Phaser.Math.Easing.Cubic.Out(1 - this.spin)) * 360 * this.spinDir : 0;
+    pv.setAngle(this.tilt + spinA);
+  }
+
   // Ráfagas: se avisan medio segundo antes con líneas tenues; durante la ráfaga, líneas densas y hojas
   updateWind(time) {
     for (const z of this.winds || []) {
@@ -1752,6 +1816,11 @@ class Game extends Phaser.Scene {
       this.waterBody.tilePositionX = cam.scrollX * 0.9 + t * 14; this.waterBody.tilePositionY = Math.sin(t * 0.6) * 6;
       this.waterTop.setPosition(0, sy - 14 + Math.sin(t * 1.4) * 2).setSize(W, 48); this.waterTop.tilePositionX = cam.scrollX + t * 26;
       this.waterTop2.setPosition(0, sy - 8 + Math.sin(t * 1.1 + 1) * 2).setSize(W, 48); this.waterTop2.tilePositionX = cam.scrollX * 1.02 - t * 18;
+    }
+    if (this.waterFX) {
+      const fx = Array.isArray(this.waterFX) ? this.waterFX[0] : this.waterFX;
+      fx.t = t; fx.water = vis ? (sy + 16) / H : 2;
+      if (this.touchUI) fx.ex = Object.values(this.touchUI).map(c => [c.x * RES(), c.y * RES(), c.r * 1.5 * RES()]);
     }
     // aviso: el borde de abajo se tiñe cuando el agua está cerca o fuera de la vista, y el río suena más
     const dist = f.y - p.body.bottom;
@@ -1909,15 +1978,16 @@ class Game extends Phaser.Scene {
     playSfx(this, SFX.death, { volume: 0.8 });
     const p = this.player;
     p.setVelocity(-120 * (p.flipX ? -1 : 1), -600); p.body.checkCollision.none = true;
-    p.setTint(0xff7a7a); p.anims.stop(); p.setFrame(ANIM.fall[0]);
-    this.tweens.add({ targets: p, angle: p.flipX ? 90 : -90, duration: 600 });
+    const pv = this.pv; this.spin = 0;
+    pv.setTint(0xff7a7a); pv.anims.stop(); pv.setFrame(ANIM.fall[0]);
+    this.tweens.add({ targets: pv, angle: p.flipX ? 90 : -90, duration: 600 });
     this.cameras.main.shake(180, 0.006);
     this.time.delayedCall(900, () => this.openOverlay('dead'));
   }
   win() {
     if (this.state !== 'play') return;
     this.state = 'won';
-    this.player.setVelocityX(0); this.player.play('idle');
+    this.player.setVelocityX(0); this.pv.play('idle'); this.tilt = 0;
     if (this.registry.get('musicKey')) { this.sound.removeByKey(this.registry.get('musicKey')); this.registry.set('musicKey', null); }
     playSfx(this, 'bell', { volume: 0.7 });
     this.time.delayedCall(700, () => playSfx(this, 'm_win', { volume: 0.4 }));
@@ -2025,30 +2095,44 @@ class Game extends Phaser.Scene {
       b.setVelocityY(-PHYS.jumpVel); this.lastJumpPress = -1000; this.lastGrounded = -1000;
       playSfx(this, SFX.jump, { volume: 0.55 });
       this.dust.explode(6, p.x, p.y + 88);
+      this.sq.x = 0.84; this.sq.y = 1.14; this.pv.play('jump');
     } else if (jumpDown && !this.jumpHeld && !grounded && time - this.lastGrounded >= this.coyote && this.airJumpsLeft > 0) {
       this.airJumpsLeft--; b.setVelocityY(-this.airVel); this.lastJumpPress = -1000;
       playSfx(this, 'jump2', { volume: 0.5, rate: 1.2 });
       this.ring.setPosition(p.x, p.y + 70).setScale(0.3).setAlpha(0.9);
       this.tweens.add({ targets: this.ring, scale: 1.3, alpha: 0, duration: 320, ease: 'Cubic.out' });
       this.sparkle.explode(8, p.x, p.y + 60);
-      this.tweens.add({ targets: p, scaleX: 0.8, scaleY: 0.99, duration: 90, yoyo: true, onComplete: () => p.setScale(0.9) });
+      this.sq.x = 0.86; this.sq.y = 1.1; this.spin = 1; this.spinDir = p.flipX ? -1 : 1; this.pv.play('jump');
     }
     if (!jumpDown && this.jumpHeld && b.velocity.y < -200) b.setVelocityY(b.velocity.y * PHYS.jumpCut);
     this.jumpHeld = jumpDown;
 
     // aterrizaje real solo si estuvo en el aire un rato (evita polvo y sonido por micro-separaciones)
-    if (grounded && !this.wasGrounded && time - (this.airSince || 0) > 120) { this.dust.explode(8, p.x, p.y + 90); playSfx(this, SFX.step, { volume: 0.5 }); }
+    if (grounded && !this.wasGrounded && time - (this.airSince || 0) > 120) {
+      this.dust.explode(8, p.x, p.y + 90); playSfx(this, SFX.step, { volume: 0.5 });
+      const f = Phaser.Math.Clamp(this.airVy / 1300, 0.25, 1);
+      this.sq.x = 1 + 0.16 * f; this.sq.y = 1 - 0.2 * f; this.spin = 0;
+    }
+    if (!grounded) this.airVy = b.velocity.y;
     if (!grounded && this.wasGrounded) this.airSince = time;
     this.wasGrounded = grounded;
     // la animación de aire solo entra tras ~90 ms sin suelo o al saltar: correr por bordes y plataformas no parpadea
     const airAnim = !grounded && (b.velocity.y < -150 || time - this.lastGrounded > 90);
 
-    if (airAnim) p.play(b.velocity.y < 0 ? 'jump' : 'fall', true);
-    else if (Math.abs(b.velocity.x) > 40) {
-      p.play('run', true);
+    const pv = this.pv, face = p.flipX ? -1 : 1;
+    let tiltTo = 0;
+    if (airAnim) {
+      const vy = b.velocity.y;
+      if (vy < -320) { if (!pv.anims.currentAnim || pv.anims.currentAnim.key !== 'jump') pv.play('jump'); }
+      else pv.play(vy < 220 ? 'apex' : 'fall', true);
+      tiltTo = Phaser.Math.Clamp(vy / 1300, -1, 1) * 9 * face;      // sube algo echado atrás, cae inclinado hacia adelante
+    } else if (Math.abs(b.velocity.x) > 40) {
+      pv.play('run', true);
+      tiltTo = 2.5 * face * Math.abs(b.velocity.x) / PHYS.maxRun;
       this.stepT -= dt;
       if (this.stepT <= 0) { playSfx(this, SFX.step, { volume: 0.22, rate: 0.9 + Math.random() * 0.2 }); this.stepT = 300; }
-    } else p.play('idle', true);
+    } else pv.play('idle', true);
+    this.tilt += (tiltTo - this.tilt) * (1 - Math.pow(0.8, dt / 16.7));
 
     this.prevBottom = b.bottom;
     if (p.y > WORLD_H + 220) this.die();
