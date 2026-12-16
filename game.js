@@ -21,7 +21,7 @@ function computeSize() {
 }
 // Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
 // Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
-const ASSET_V = '?v=20261215f';
+const ASSET_V = '?v=20261215g';
 // Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
 const DEPTH_FX = !/[?&]noprof\b/.test(location.search);
 const HI = 2;
@@ -145,9 +145,10 @@ const LEVELS = [
   // generado por tools/niveles.py (diseño + comprobador de saltos)
   {"name": "Nivel 5 · Ascenso", "preview": true, "card": 0, "music": "m_main", "amb": "birds", "mood": "day", "width": 11400, "top": -1050, "sky": [6132649, 9224404], "skyFill": true, "bg": [["w1_far", 0.02], ["b2_clouds", 0.04, 7], ["w1_mount", 0.12], ["w1_trees", 0.3], ["w1_near", 0.55]], "rays": {"layer": "w1_mount", "peaks": [940, 2900], "y": 190, "flips": [false, true], "boost": 1.5}, "goal": 11000, "ground": [[0, 1500], [1800, 4350], [7480, 8700], [10300, 11400]], "islands": [[2560, 420, 560], [4250, -190, 620], [5660, -260, 400], [6260, -520, 380], [8400, 70, 300], [8600, -430, 520], [10010, -160, 380]], "blocks": [["a", 3420, 420], ["c", 3750, 270], ["a", 3420, 120], ["c", 3750, -30], ["a", 8020, 330], ["c", 8060, -180]], "movers": [[4960, -170, 130, 0, 3400, 300], [9160, 160, 0, 270, 3600, 280]], "crumbles": [["a", 6680, -380], ["b", 6870, -260], ["c", 7060, -140], ["a", 9070, -310], ["a", 9220, -310], ["a", 9370, -310], ["a", 9520, -310]], "pillars": [[7280, 40]], "stumps": [[0.9, 1100]], "spikes": [["spikes_a", 650], ["spikes_b", 2560], ["spike_c", 3080], ["spike_c", 4330, -180], ["spikes_b", 7720], ["spike_d", 10620]], "decor": [["bush_s", 300], ["fern", 900], ["bush_big", 2050], ["fern", 3250], ["bush_s", 7600], ["fern", 8400], ["bush_s", 10450]], "front": [[700, "fern"], [2900, "bush_big"], [7900, "fern"], [10700, "fern"]], "maquiPts": [[200, 530], [260, 530], [320, 530], [560, 440], [615, 362], [670, 362], [725, 440], [1020, 400], [1070, 348], [1120, 348], [1170, 400], [1440, 430], [1500, 381], [1560, 360], [1620, 381], [1680, 430], [2380, 340], [2440, 340], [2500, 340], [2560, 340], [2620, 340], [2680, 340], [2980, 390], [3030, 390], [3080, 390], [4183, 328], [3857, 298], [3531, 328], [3510, 178], [3585, 148], [3660, 178], [3660, 28], [3585, -2], [3510, 28], [3510, -122], [3585, -152], [3660, -122], [3828, -280], [3881, -310], [3934, -280], [4040, -260], [4100, -260], [4160, -260], [4420, -330], [4475, -330], [4530, -330], [4567, -275], [4620, -300], [4673, -275], [4880, -260], [4940, -260], [5000, -260], [5263, -350], [5350, -380], [5437, -350], [5880, -420], [5935, -505], [5990, -540], [6045, -505], [6100, -420], [6170, -600], [6230, -600], [6290, -600], [6680, -450], [6870, -330], [7060, -210], [7280, -40], [7560, 530], [7620, 530], [7680, 530], [7650, 390], [7710, 350], [7770, 390], [8020, 240], [8400, -20], [8340, -10], [8460, -10], [8060, -270], [8480, -510], [8600, -530], [8720, -510], [9160, 390], [9160, 250], [9160, 110], [9160, -30], [9070, -400], [9220, -400], [9370, -400], [9520, -400], [9580, -360], [9640, -417], [9700, -440], [9760, -417], [9820, -360], [9930, -240], [9990, -240], [10050, -240], [10200, -60], [10260, -95], [10320, -95], [10380, -60], [10400, 530], [10460, 530], [10520, 530], [10560, 380], [10620, 330], [10680, 380]], "wind": []},
   // generado por tools/niveles.py (diseño + comprobador de saltos)
-  {"name": "Nivel 6 · La crecida", "preview": true, "card": 0, "music": "m_orilla", "amb": "amb_rain", "mood": "rain", "width": 11200, "top": -1750, "sky": [5597562, 8229533], "skyFill": true, "tint": 12569302, "bgTint": 11451850, "playerTint": 15134197, "bg": [["w1_far", 0.02], ["b2_clouds", 0.05, 14], ["w1_mount", 0.12], ["w1_trees", 0.3], ["w1_near", 0.55]], "goal": 10650, "goalY": -1140, "flood": {"rise": 38, "delay": 2500, "start": 850, "max": -1000}, "ground": [[0, 1600]], "islands": [[1900, 470, 380], [2860, 260, 520], [4050, -40, 380], [5050, -330, 440], [6560, -520, 360], [8250, -850, 600], [8900, -1110, 300], [10450, -1150, 960]], "blocks": [["a", 7050, -720]], "movers": [[4520, -150, 0, 130, 3200, 280], [7600, -760, 140, 0, 3400, 300]], "crumbles": [["a", 3270, 170], ["b", 3420, 120], ["c", 3570, 70], ["b", 9250, -1080], ["a", 9400, -1080], ["b", 9550, -1080], ["a", 9700, -1080]], "pillars": [[2350, 360], [5600, -420], [6010, -480]], "stumps": [[0.9, 1260]], "spikes": [["spikes_a", 820], ["spikes_b", 2860, 270], ["spike_c", 8250, -840]], "decor": [["fern", 250], ["bush_s", 1100]], "front": [[600, "fern"]], "maquiPts": [[200, 530], [260, 530], [320, 530], [750, 380], [800, 328], [850, 328], [900, 380], [1190, 370], [1240, 318], [1290, 318], [1340, 370], [1618, 380], [1663, 350], [1708, 380], [2108, 272], [2183, 242], [2258, 272], [2440, 170], [2512, 140], [2584, 170], [4250, -240], [4310, -270], [4370, -240], [4675, -420], [4745, -450], [4815, -420], [5299, -508], [5398, -538], [5497, -508], [5704, -568], [5805, -598], [5906, -568], [6120, -610], [6232, -640], [6344, -610], [6766, -812], [6859, -842], [6952, -812], [7140, -850], [7216, -880], [7292, -850], [7887, -940], [7920, -970], [7953, -940], [8570, -1200], [8650, -1230], [8730, -1200], [2700, 180], [2770, 180], [2840, 180], [2910, 180], [3270, 90], [3420, 90], [3570, 90], [3950, -110], [4010, -110], [4070, -110], [4520, -330], [4520, -330], [4520, -330], [4950, -400], [5010, -400], [5070, -400], [6500, -590], [6560, -590], [6620, -590], [8100, -920], [8170, -920], [8240, -920], [8310, -920], [9250, -1150], [9400, -1150], [9550, -1150], [9700, -1150], [10100, -1260], [10170, -1302], [10240, -1320], [10310, -1302], [10380, -1260]], "wind": [[5260, 6420, -170, 2000, 1500]]},
+  {"name": "Nivel 6 · La crecida", "preview": true, "card": 0, "music": "m_orilla", "amb": "amb_rain", "mood": "rain", "width": 11200, "top": -1750, "sky": [5597562, 8229533], "skyFill": true, "tint": 12569302, "bgTint": 11451850, "playerTint": 15134197, "bg": [["w1_far", 0.02], ["b2_clouds", 0.05, 14], ["w1_mount", 0.12], ["w1_trees", 0.3], ["w1_near", 0.55]], "goal": 10650, "goalY": -1140, "flood": {"rise": 38, "delay": 2500, "start": 850, "max": -1000}, "ground": [[0, 1600]], "islands": [[1900, 470, 380], [2860, 260, 520], [4050, -40, 380], [5050, -330, 440], [6560, -520, 360], [8250, -850, 600], [8900, -1110, 300], [10450, -1150, 960]], "blocks": [["a", 7050, -720]], "movers": [[4520, -150, 0, 130, 3200, 280], [7600, -760, 140, 0, 3400, 300]], "crumbles": [["a", 3270, 170], ["b", 3420, 120], ["c", 3570, 70], ["b", 9250, -1080], ["a", 9400, -1080], ["b", 9550, -1080], ["a", 9700, -1080]], "pillars": [[2350, 360], [5600, -420], [6010, -480]], "stumps": [[0.9, 1260]], "spikes": [["spikes_a", 820], ["spikes_b", 2860, 270], ["spike_c", 8250, -840]], "decor": [["fern", 250], ["bush_s", 1100]], "front": [[600, "fern"]], "maquiPts": [[200, 530], [260, 530], [320, 530], [750, 380], [800, 328], [850, 328], [900, 380], [1190, 370], [1240, 318], [1290, 318], [1340, 370], [1618, 380], [1663, 350], [1708, 380], [2108, 272], [2183, 242], [2258, 272], [2440, 170], [2512, 140], [2584, 170], [4250, -240], [4310, -270], [4370, -240], [4675, -420], [4745, -450], [4815, -420], [5299, -508], [5398, -538], [5497, -508], [5704, -568], [5805, -598], [5906, -568], [6120, -610], [6232, -640], [6344, -610], [6766, -812], [6859, -842], [6952, -812], [7140, -850], [7216, -880], [7292, -850], [7887, -940], [7920, -970], [7953, -940], [8570, -1200], [8650, -1230], [8730, -1200], [2700, 180], [2770, 180], [2840, 180], [2910, 180], [3270, 90], [3420, 90], [3570, 90], [3950, -110], [4010, -110], [4070, -110], [4520, -330], [4520, -410], [4520, -490], [4950, -400], [5010, -400], [5070, -400], [6500, -590], [6560, -590], [6620, -590], [8100, -920], [8170, -920], [8240, -920], [8310, -920], [9250, -1150], [9400, -1150], [9550, -1150], [9700, -1150], [10100, -1260], [10170, -1302], [10240, -1320], [10310, -1302], [10380, -1260]], "wind": [[5260, 6420, -170, 2000, 1500]]},
 ];
-const PREVIEW = /[?&]lluvia\b/.test(location.search);
+const PROD = location.hostname === 'run-pudu-run.vercel.app';    // el juego público
+const PREVIEW = !PROD || /[?&]lluvia\b/.test(location.search);     // en la rama de desarrollo los niveles nuevos aparecen en el menú
 const VEG = true;   // suelo frondoso (antes vista previa ?veg)
 const PLAY = LEVELS.filter(l => !l.preview || PREVIEW).length;   // niveles visibles en el menú
 const PUB = LEVELS.filter(l => !l.preview).length;               // niveles con ranking/estrellas oficiales
@@ -314,6 +315,7 @@ function fmtTime(sec) { const m = Math.floor(sec / 60), s = sec - m * 60; return
 const UID = (() => { let u = store('rpr-uid'); if (!u || !/^[a-z0-9]{8,24}$/.test(u)) { u = (Date.now().toString(36) + Math.random().toString(36).slice(2, 10)).slice(0, 18); store('rpr-uid', u); } return u; })();
 // Métricas anónimas (sin datos personales): inicio de nivel, muertes, victorias, abandonos, compartidos, descargas
 function track(e, data = {}) {
+  if (!PROD) return;                                                  // la versión de prueba no ensucia las métricas
   if (data.level !== undefined && data.level >= PUB * 2) return;   // niveles en vista previa: sin métricas
   try {
     const payload = JSON.stringify({ uid: UID, e, ...data });
@@ -867,7 +869,11 @@ class Menu extends Phaser.Scene {
       const od = mb.destroy.bind(mb); mb.destroy = () => { od(); extra.forEach(e => e[0].destroy()); };
       mb.hover = on => g.setAlpha(on ? 1 : 0.9);
     }
-    this.place(this.group);
+    // con más niveles la lista se aprieta para caber; si ni así cabe, ocupa el espacio del logo
+    const items = PLAY + 2, bottom = view(this).H - 28 * U;
+    let y0 = this.btnY, gap = Math.min(this.gap, (bottom - y0) / (items - 1));
+    if (gap < 36 * U) { y0 = 46 * U; gap = Math.min(this.gap, (bottom - y0) / (items - 1)); this.showLogo(false); } else this.showLogo(true);
+    this.group.layout(this.colX, y0, gap); this.group.intro(0);
     // estrellas ganadas por nivel (maquis dorados) a la derecha de cada nivel, en el modo elegido
     const st = Stars.all();
     this.group.items.forEach((b, i) => {
@@ -1360,7 +1366,7 @@ class Game extends Phaser.Scene {
     // el dibujo del pudú va aparte: puede estirarse, aplastarse, inclinarse y girar sin cambiar la caja de colisión
     const pv = this.pv = this.add.sprite(p.x, p.y, 'pudu', 6).setOrigin(0.5, 200 / 208).setScale(0.9).setDepth(20);
     if (L.playerTint) pv.setTint(L.playerTint);
-    this.sq = { x: 1, y: 1 }; this.tilt = 0; this.spin = 0; this.spinDir = 1; this.airVy = 0;
+    this.sq = { x: 1, y: 1 }; this.tilt = 0; this.airVy = 0;
     this.events.on('postupdate', this.syncPudu, this);
     this.events.once('shutdown', () => this.events.off('postupdate', this.syncPudu, this));
     p.body.setSize(62, 138).setOffset((177 - 62) / 2, 200 - 138);
@@ -1785,9 +1791,7 @@ class Game extends Phaser.Scene {
     pv.setScale(0.9 * this.sq.x * (2 - breath), 0.9 * this.sq.y * breath);
     if (this.state === 'dead') { pv.setPosition(p.x, b.bottom); return; }
     pv.setPosition(p.x, b.bottom).setFlipX(p.flipX);
-    if (this.spin > 0) this.spin = Math.max(0, this.spin - (dt || 16.7) / 420);
-    const spinA = this.spin > 0 ? (1 - Phaser.Math.Easing.Cubic.Out(1 - this.spin)) * 360 * this.spinDir : 0;
-    pv.setAngle(this.tilt + spinA);
+    pv.setAngle(this.tilt);
   }
 
   // Ráfagas: se avisan medio segundo antes con líneas tenues; durante la ráfaga, líneas densas y hojas
@@ -1978,7 +1982,7 @@ class Game extends Phaser.Scene {
     playSfx(this, SFX.death, { volume: 0.8 });
     const p = this.player;
     p.setVelocity(-120 * (p.flipX ? -1 : 1), -600); p.body.checkCollision.none = true;
-    const pv = this.pv; this.spin = 0;
+    const pv = this.pv;
     pv.setTint(0xff7a7a); pv.anims.stop(); pv.setFrame(ANIM.fall[0]);
     this.tweens.add({ targets: pv, angle: p.flipX ? 90 : -90, duration: 600 });
     this.cameras.main.shake(180, 0.006);
@@ -2102,7 +2106,7 @@ class Game extends Phaser.Scene {
       this.ring.setPosition(p.x, p.y + 70).setScale(0.3).setAlpha(0.9);
       this.tweens.add({ targets: this.ring, scale: 1.3, alpha: 0, duration: 320, ease: 'Cubic.out' });
       this.sparkle.explode(8, p.x, p.y + 60);
-      this.sq.x = 0.86; this.sq.y = 1.1; this.spin = 1; this.spinDir = p.flipX ? -1 : 1; this.pv.play('jump');
+      this.sq.x = 0.86; this.sq.y = 1.1; this.pv.play('jump');
     }
     if (!jumpDown && this.jumpHeld && b.velocity.y < -200) b.setVelocityY(b.velocity.y * PHYS.jumpCut);
     this.jumpHeld = jumpDown;
@@ -2111,7 +2115,7 @@ class Game extends Phaser.Scene {
     if (grounded && !this.wasGrounded && time - (this.airSince || 0) > 120) {
       this.dust.explode(8, p.x, p.y + 90); playSfx(this, SFX.step, { volume: 0.5 });
       const f = Phaser.Math.Clamp(this.airVy / 1300, 0.25, 1);
-      this.sq.x = 1 + 0.16 * f; this.sq.y = 1 - 0.2 * f; this.spin = 0;
+      this.sq.x = 1 + 0.16 * f; this.sq.y = 1 - 0.2 * f;
     }
     if (!grounded) this.airVy = b.velocity.y;
     if (!grounded && this.wasGrounded) this.airSince = time;
@@ -2323,6 +2327,7 @@ class Overlay extends Phaser.Scene {
   // si no, aparece el campo dentro del panel. El resultado queda visible con su puesto y un enlace al ranking.
   offerRanking(res) {
     if (!res || !res.score || this.closing) return;
+    if (!PROD) return this.rankStatus('Versión de prueba: sin ranking');
     if (LEVELS[res.level].preview) return this.rankStatus('Nivel en vista previa: aún sin ranking');
     const { x, y } = this.rankSlot;
     const send = (name, form) => {
