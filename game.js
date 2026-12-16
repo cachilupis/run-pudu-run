@@ -3,7 +3,8 @@
 {
 const FONT = '"Alegreya", Georgia, serif';
 const WORLD_H = 720;        // alto del mundo jugable
-const ISL_TOP = 20;   // alto de las briznas de la isla sobre su línea de pisada
+const ISL_TOP = 20;
+const islKey = (x, w) => `isl_${w}_${Math.round(x / 100) % 2}`;   // alto de las briznas de la isla sobre su línea de pisada
 const GY = 590;             // superficie del suelo
 const DEEP = 1800;          // hasta dónde se dibuja la tierra hacia abajo (pantallas verticales)
 
@@ -20,7 +21,7 @@ function computeSize() {
 }
 // Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
 // Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
-const ASSET_V = '?v=20261215d';
+const ASSET_V = '?v=20261215e';
 // Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
 const DEPTH_FX = !/[?&]noprof\b/.test(location.search);
 const HI = 2;
@@ -144,7 +145,7 @@ const LEVELS = [
   // generado por tools/niveles.py (diseño + comprobador de saltos)
   {"name": "Nivel 5 · Ascenso", "preview": true, "card": 0, "music": "m_main", "amb": "birds", "mood": "day", "width": 11400, "top": -1050, "sky": [6132649, 9224404], "skyFill": true, "bg": [["w1_far", 0.02], ["b2_clouds", 0.04, 7], ["w1_mount", 0.12], ["w1_trees", 0.3], ["w1_near", 0.55]], "rays": {"layer": "w1_mount", "peaks": [940, 2900], "y": 190, "flips": [false, true], "boost": 1.5}, "goal": 11000, "ground": [[0, 1500], [1800, 4350], [7480, 8700], [10300, 11400]], "islands": [[2560, 420, 560], [4250, -190, 620], [5660, -260, 400], [6260, -520, 380], [8400, 70, 300], [8600, -430, 520], [10010, -160, 380]], "blocks": [["a", 3420, 420], ["c", 3750, 270], ["a", 3420, 120], ["c", 3750, -30], ["a", 8020, 330], ["c", 8060, -180]], "movers": [[4960, -170, 130, 0, 3400, 300], [9160, 160, 0, 270, 3600, 280]], "crumbles": [["a", 6680, -380], ["b", 6870, -260], ["c", 7060, -140], ["a", 9070, -310], ["a", 9220, -310], ["a", 9370, -310], ["a", 9520, -310]], "pillars": [[7280, 40]], "stumps": [[0.9, 1100]], "spikes": [["spikes_a", 650], ["spikes_b", 2560], ["spike_c", 3080], ["spike_c", 4330, -180], ["spikes_b", 7720], ["spike_d", 10620]], "decor": [["bush_s", 300], ["fern", 900], ["bush_big", 2050], ["fern", 3250], ["bush_s", 7600], ["fern", 8400], ["bush_s", 10450]], "front": [[700, "fern"], [2900, "bush_big"], [7900, "fern"], [10700, "fern"]], "maquiPts": [[200, 530], [260, 530], [320, 530], [560, 440], [615, 362], [670, 362], [725, 440], [1020, 400], [1070, 348], [1120, 348], [1170, 400], [1440, 430], [1500, 381], [1560, 360], [1620, 381], [1680, 430], [2380, 340], [2440, 340], [2500, 340], [2560, 340], [2620, 340], [2680, 340], [2980, 390], [3030, 390], [3080, 390], [4183, 328], [3857, 298], [3531, 328], [3510, 178], [3585, 148], [3660, 178], [3660, 28], [3585, -2], [3510, 28], [3510, -122], [3585, -152], [3660, -122], [3828, -280], [3881, -310], [3934, -280], [4040, -260], [4100, -260], [4160, -260], [4420, -330], [4475, -330], [4530, -330], [4567, -275], [4620, -300], [4673, -275], [4880, -260], [4940, -260], [5000, -260], [5263, -350], [5350, -380], [5437, -350], [5880, -420], [5935, -505], [5990, -540], [6045, -505], [6100, -420], [6170, -600], [6230, -600], [6290, -600], [6680, -450], [6870, -330], [7060, -210], [7280, -40], [7560, 530], [7620, 530], [7680, 530], [7650, 390], [7710, 350], [7770, 390], [8020, 240], [8400, -20], [8340, -10], [8460, -10], [8060, -270], [8480, -510], [8600, -530], [8720, -510], [9160, 390], [9160, 250], [9160, 110], [9160, -30], [9070, -400], [9220, -400], [9370, -400], [9520, -400], [9580, -360], [9640, -417], [9700, -440], [9760, -417], [9820, -360], [9930, -240], [9990, -240], [10050, -240], [10200, -60], [10260, -95], [10320, -95], [10380, -60], [10400, 530], [10460, 530], [10520, 530], [10560, 380], [10620, 330], [10680, 380]], "wind": []},
   // generado por tools/niveles.py (diseño + comprobador de saltos)
-  {"name": "Nivel 6 · La crecida", "preview": true, "card": 0, "music": "m_orilla", "amb": "amb_rain", "mood": "rain", "width": 12100, "sky": [5597562, 8229533], "skyFill": true, "tint": 12569302, "bgTint": 11451850, "playerTint": 15134197, "bg": [["w1_far", 0.02], ["b2_clouds", 0.05, 14], ["w1_mount", 0.12], ["w1_trees", 0.3], ["w1_near", 0.55]], "goal": 11850, "river": true, "flood": {"speed": 245, "delay": 1800, "start": -700}, "ground": [[0, 1700], [3540, 4600], [6800, 8200], [10000, 11100], [11420, 12100]], "islands": [[4950, 420, 300], [5550, 400, 560], [9500, 330, 360]], "blocks": [], "movers": [[6110, 330, 0, 120, 3000, 280]], "crumbles": [["b", 1830, 470], ["a", 1980, 470], ["b", 2130, 470], ["a", 2280, 470], ["b", 2430, 470], ["a", 2580, 470], ["b", 2730, 470], ["a", 2880, 470], ["b", 3030, 470], ["a", 3180, 470], ["b", 3330, 470], ["c", 11250, 460]], "pillars": [[6550, 440], [8450, 470], [8950, 400]], "stumps": [[0.9, 1350], [1.0, 7520]], "spikes": [["spikes_a", 900], ["spikes_b", 3820], ["spike_c", 4270], ["spikes_b", 5550, 410], ["spikes_a", 7150], ["spike_d", 7900], ["spikes_a", 10380], ["spike_c", 10720]], "decor": [["fern", 250], ["bush_s", 1150], ["bush_big", 3700], ["fern", 4450], ["bush_s", 6950], ["fern", 7700], ["bush_big", 10150], ["fern", 11600]], "front": [[600, "fern"], [4000, "bush_big"], [7300, "fern"], [11650, "fern"]], "maquiPts": [[200, 530], [260, 530], [320, 530], [830, 380], [880, 328], [930, 328], [980, 380], [1280, 370], [1330, 318], [1380, 318], [1430, 370], [1830, 400], [1980, 400], [2130, 400], [2280, 400], [2430, 400], [2580, 400], [2730, 400], [2880, 400], [3030, 400], [3180, 400], [3330, 400], [3760, 380], [3820, 330], [3880, 380], [4210, 380], [4270, 330], [4330, 380], [4633, 330], [4708, 300], [4783, 330], [5115, 315], [5185, 290], [5255, 315], [5470, 250], [5525, 198], [5580, 198], [5635, 250], [5840, 245], [5900, 220], [5960, 245], [6274, 240], [6363, 210], [6452, 240], [6060, 180], [6120, 180], [6180, 180], [7090, 380], [7150, 330], [7210, 380], [7470, 290], [7530, 240], [7590, 290], [7840, 380], [7900, 330], [7960, 380], [8229, 392], [8296, 372], [8363, 392], [8560, 250], [8630, 172], [8700, 140], [8770, 172], [8840, 250], [9060, 200], [9130, 129], [9200, 100], [9270, 129], [9340, 200], [9703, 259], [9789, 242], [9875, 242], [9961, 259], [10320, 390], [10380, 340], [10440, 390], [10660, 390], [10720, 340], [10780, 390], [11180, 380], [11250, 330], [11320, 380], [11500, 530], [11560, 530], [11620, 530]], "wind": [[5830, 6720, -170, 2000, 1600], [10150, 11000, -150, 1800, 1800]]},
+  {"name": "Nivel 6 · La crecida", "preview": true, "card": 0, "music": "m_orilla", "amb": "amb_rain", "mood": "rain", "width": 11200, "top": -1750, "sky": [5597562, 8229533], "skyFill": true, "tint": 12569302, "bgTint": 11451850, "playerTint": 15134197, "bg": [["w1_far", 0.02], ["b2_clouds", 0.05, 14], ["w1_mount", 0.12], ["w1_trees", 0.3], ["w1_near", 0.55]], "goal": 10650, "goalY": -1140, "flood": {"rise": 38, "delay": 2500, "start": 850, "max": -1000}, "ground": [[0, 1600]], "islands": [[1900, 470, 380], [2860, 260, 520], [4050, -40, 380], [5050, -330, 440], [6560, -520, 360], [8250, -850, 600], [8900, -1110, 300], [10450, -1150, 960]], "blocks": [["a", 7050, -720]], "movers": [[4520, -150, 0, 130, 3200, 280], [7600, -760, 140, 0, 3400, 300]], "crumbles": [["a", 3270, 170], ["b", 3420, 120], ["c", 3570, 70], ["b", 9250, -1080], ["a", 9400, -1080], ["b", 9550, -1080], ["a", 9700, -1080]], "pillars": [[2350, 360], [5600, -420], [6010, -480]], "stumps": [[0.9, 1260]], "spikes": [["spikes_a", 820], ["spikes_b", 2860, 270], ["spike_c", 8250, -840]], "decor": [["fern", 250], ["bush_s", 1100]], "front": [[600, "fern"]], "maquiPts": [[200, 530], [260, 530], [320, 530], [750, 380], [800, 328], [850, 328], [900, 380], [1190, 370], [1240, 318], [1290, 318], [1340, 370], [1618, 380], [1663, 350], [1708, 380], [2108, 272], [2183, 242], [2258, 272], [2440, 170], [2512, 140], [2584, 170], [4250, -240], [4310, -270], [4370, -240], [4675, -420], [4745, -450], [4815, -420], [5299, -508], [5398, -538], [5497, -508], [5704, -568], [5805, -598], [5906, -568], [6120, -610], [6232, -640], [6344, -610], [6766, -812], [6859, -842], [6952, -812], [7140, -850], [7216, -880], [7292, -850], [7887, -940], [7920, -970], [7953, -940], [8570, -1200], [8650, -1230], [8730, -1200], [2700, 180], [2770, 180], [2840, 180], [2910, 180], [3270, 90], [3420, 90], [3570, 90], [3950, -110], [4010, -110], [4070, -110], [4520, -330], [4520, -330], [4520, -330], [4950, -400], [5010, -400], [5070, -400], [6500, -590], [6560, -590], [6620, -590], [8100, -920], [8170, -920], [8240, -920], [8310, -920], [9250, -1150], [9400, -1150], [9550, -1150], [9700, -1150], [10100, -1260], [10170, -1302], [10240, -1320], [10310, -1302], [10380, -1260]], "wind": [[5260, 6420, -170, 2000, 1500]]},
 ];
 const PREVIEW = /[?&]lluvia\b/.test(location.search);
 const VEG = true;   // suelo frondoso (antes vista previa ?veg)
@@ -556,6 +557,42 @@ class ButtonGroup {
 }
 
 // ---------- Texturas generadas (brillo, aves, partículas) ----------
+function makeWaterTextures(scene) {
+  const T = scene.textures; if (T.exists('waterBody')) return;
+  const rnd = new Phaser.Math.RandomDataGenerator(['agua']);
+  const wrap = (w, fn) => { fn(0); fn(-w); fn(w); };
+  // cuerpo: verde turbio de río crecido, más oscuro hacia abajo, con pinceladas horizontales suaves
+  { const t = T.createCanvas('waterBody', 512, 512), c = t.getContext(), g = c.createLinearGradient(0, 0, 0, 512);
+    g.addColorStop(0, 'rgba(66,96,92,0.7)'); g.addColorStop(0.22, 'rgba(40,66,68,0.84)'); g.addColorStop(0.6, 'rgba(24,44,48,0.94)'); g.addColorStop(1, 'rgba(14,28,32,0.98)');
+    c.fillStyle = g; c.fillRect(0, 0, 512, 512);
+    try { c.filter = 'blur(2px)'; } catch (e) {}
+    for (let i = 0; i < 170; i++) {
+      const y = Math.pow(rnd.frac(), 1.8) * 512, x = rnd.frac() * 512, w = 30 + rnd.frac() * 170, h = 2 + rnd.frac() * 4;
+      const light = rnd.frac() < 0.7;
+      c.fillStyle = light ? `rgba(150,182,172,${(0.05 + rnd.frac() * 0.12) * (1 - y / 560)})` : `rgba(8,20,22,${0.1 + rnd.frac() * 0.12})`;
+      wrap(512, o => { c.beginPath(); c.ellipse(x + o, y, w / 2, h / 2, 0, 0, Math.PI * 2); c.fill(); });
+    }
+    c.filter = 'none'; t.refresh(); }
+  // borde: línea de agua ondulada (períodos que calzan en 512) con brillos cortos y espuma suave, nada de líneas duras
+  { const t = T.createCanvas('waterTop', 512, 48), c = t.getContext();
+    const yAt = x => 18 + Math.sin(x / 512 * Math.PI * 2 * 3) * 3.5 + Math.sin(x / 512 * Math.PI * 2 * 7 + 1.3) * 1.8;
+    c.beginPath(); c.moveTo(0, 48); for (let x = 0; x <= 512; x += 4) c.lineTo(x, yAt(x)); c.lineTo(512, 48); c.closePath();
+    const g = c.createLinearGradient(0, 12, 0, 48); g.addColorStop(0, 'rgba(96,126,118,0.88)'); g.addColorStop(1, 'rgba(66,96,92,0.7)');
+    c.fillStyle = g; c.fill();
+    try { c.filter = 'blur(1.5px)'; } catch (e) {}
+    for (let i = 0; i < 46; i++) {
+      const x = rnd.frac() * 512, w = 10 + rnd.frac() * 46, y = yAt(x) + 1 + rnd.frac() * 6;
+      c.fillStyle = `rgba(200,220,210,${0.14 + rnd.frac() * 0.26})`;
+      wrap(512, o => { c.beginPath(); c.ellipse(x + o, y, w / 2, 1.4 + rnd.frac() * 1.2, 0, 0, Math.PI * 2); c.fill(); });
+    }
+    c.filter = 'none'; t.refresh(); }
+  { const t = T.createCanvas('ripple', 40, 12), c = t.getContext();
+    c.strokeStyle = 'rgba(220,235,228,0.9)'; c.lineWidth = 1.6; c.beginPath(); c.ellipse(20, 6, 17, 4, 0, 0, Math.PI * 2); c.stroke(); t.refresh(); }
+  { const t = T.createCanvas('floodEdgeV', 8, 128), c = t.getContext(), g = c.createLinearGradient(0, 0, 0, 128);
+    g.addColorStop(0, 'rgba(60,96,92,0)'); g.addColorStop(0.6, 'rgba(60,96,92,0.45)'); g.addColorStop(1, 'rgba(40,70,70,0.85)');
+    c.fillStyle = g; c.fillRect(0, 0, 8, 128); t.refresh(); }
+}
+
 function makeTextures(scene) {
   const tx = scene.textures;
   const glow = tx.createCanvas('glow', 256, 256), c = glow.getContext();
@@ -601,11 +638,14 @@ class Preload extends Phaser.Scene {
     ['card_L0', 'card_L1', 'card_L2'].forEach(k => this.load.image(k, A + k + '.jpg' + V));
     GALLERY.forEach(g => this.load.image('thumb_' + g.id, A + 'descargas/thumb_' + g.id + '.webp' + V));
     this.load.spritesheet('pudu', A + 'pudu_run.png' + V, { frameWidth: 177, frameHeight: 208 });
+    const wide = new Set();
+    LEVELS.forEach(L => { (L.islands || []).forEach(([x, , w]) => w > 260 && wide.add(islKey(x, w))); (L.movers || []).forEach(m => m[5] > 260 && wide.add(islKey(m[0], m[5]))); });
+    wide.forEach(k => this.load.image(k, A + 'isl/' + k + '.webp' + V));
     ['m_win','jump3','step2','step3','death2','river','birds','amb1','amb3','jump1','jump2','death','step','click','bell'].forEach(k => this.load.audio(k, A + k + '.mp3' + V));
   }
   create() {
     const mk = (key, frames, rate, repeat) => this.anims.create({ key, frames: this.anims.generateFrameNumbers('pudu', { frames }), frameRate: rate, repeat });
-    mk('run', ANIM.run, 17, -1); mk('idle', ANIM.idle, 1, -1); mk('jump', ANIM.jump, 1, 0); mk('fall', ANIM.fall, 1, 0);
+    mk('run', ANIM.run, 12, -1);   // 12 fps: la cadencia original del dibujo (a 60 Hz cada dibujo dura 5 refrescos parejos) mk('idle', ANIM.idle, 1, -1); mk('jump', ANIM.jump, 1, 0); mk('fall', ANIM.fall, 1, 0);
     makeTextures(this);
     this.registry.set('muted', store('rpr-muted') === '1');
     let ref = ''; try { const h = document.referrer && new URL(document.referrer).hostname; if (h && h !== location.hostname) ref = h.replace(/^www\./, ''); } catch (e) {}
@@ -1227,19 +1267,22 @@ class Game extends Phaser.Scene {
         g.fillStyle(0x9cc3d4, 0.25).fillRect(a, wy + 12, w, 3);
       });
     }
-    // Crecida: una masa de agua que avanza desde la izquierda a ritmo constante después del primer movimiento
+    // Crecida: el agua sube de a poco desde el fondo (después del primer movimiento) hasta un máximo bajo la meseta final
     this.flood = null;
     if (L.flood) {
       const fl = L.flood;
-      this.flood = { x: fl.start ?? -700, v: fl.speed * (this.hard ? 1.12 : 1), wait: fl.delay ?? 1500, g: this.add.graphics().setDepth(22) };
-      if (!this.textures.exists('floodEdge')) {
-        const t = this.textures.createCanvas('floodEdge', 128, 8), c = t.getContext(), gr = c.createLinearGradient(0, 0, 128, 0);
-        gr.addColorStop(0, 'rgba(80,165,215,0.75)'); gr.addColorStop(0.45, 'rgba(80,165,215,0.25)'); gr.addColorStop(1, 'rgba(80,165,215,0)');
-        c.fillStyle = gr; c.fillRect(0, 0, 128, 8); t.refresh();
-      }
-      this.floodEdge = this.add.image(0, 0, 'floodEdge').setOrigin(0, 0).setScrollFactor(0).setDepth(48).setAlpha(0);
-      this.floodSpray = this.add.particles(0, 0, 'dot', { x: { onEmit: () => this.flood.x + Phaser.Math.Between(-10, 14) }, y: { onEmit: () => Phaser.Math.Between(this.sprayTop || GY - 260, GY + 40) }, speedX: { min: 40, max: 160 }, speedY: { min: -220, max: -60 }, gravityY: 600, lifespan: 600,
-        scale: { start: 0.7, end: 0.1 }, alpha: { start: 0.7, end: 0 }, tint: [0xdff2fa, 0x9fd0e6], frequency: 30, quantity: 2, emitting: false }).setDepth(22.5);
+      makeWaterTextures(this);
+      this.flood = { y: fl.start, rise: fl.rise * (this.hard ? 1.15 : 1), wait: fl.delay ?? 2500, max: fl.max ?? -Infinity };
+      this.waterBody = this.add.tileSprite(0, 0, 8, 8, 'waterBody').setOrigin(0, 0).setScrollFactor(0).setDepth(22);
+      this.waterTop = this.add.tileSprite(0, 0, 8, 48, 'waterTop').setOrigin(0, 0).setScrollFactor(0).setDepth(22.1);
+      this.waterTop2 = this.add.tileSprite(0, 0, 8, 48, 'waterTop').setOrigin(0, 0).setScrollFactor(0).setDepth(22.05).setAlpha(0.55).setFlipX(true);
+      this.floodEdge = this.add.image(0, 0, 'floodEdgeV').setOrigin(0, 1).setScrollFactor(0).setDepth(48).setAlpha(0);
+      // ondas de lluvia y hojas flotando en la superficie
+      this.ripples = this.add.particles(0, 0, 'ripple', { x: { onEmit: () => this.cameras.main.scrollX + Math.random() * this.vw }, y: { onEmit: () => this.flood.y + 6 + Math.random() * 16 },
+        scaleX: { start: 0.3, end: 1.5 }, scaleY: { start: 0.3, end: 1.2 }, alpha: { start: 0.45, end: 0 }, lifespan: 750, frequency: 55, quantity: 1 }).setDepth(22.2);
+      this.debris = this.add.particles(0, 0, 'leaf', { x: { onEmit: () => this.cameras.main.scrollX + Math.random() * this.vw }, y: { onEmit: () => this.flood.y + 10 },
+        speedX: { min: -40, max: -12 }, speedY: { min: -4, max: 4 }, rotate: { min: 0, max: 360 }, lifespan: 3200, scale: { min: 0.7, max: 1.1 },
+        alpha: { start: 0.85, end: 0 }, tint: 0x6f7f5c, frequency: 420 }).setDepth(22.15);
       this.events.once('shutdown', () => this.sound.removeByKey('river'));
     }
     // Viento en contra: [desde, hasta, cuánto frena en el aire (px/s), ms con ráfaga, ms en calma]
@@ -1257,16 +1300,16 @@ class Game extends Phaser.Scene {
     });
 
     // Meta
-    const gx = L.goal;
-    tint(this.add.image(gx, GY + 10, 'bush_big').setOrigin(0.5, 1).setScale(1.9).setDepth(13));
+    const gx = L.goal, gy = L.goalY ?? GY;
+    tint(this.add.image(gx, gy + 10, 'bush_big').setOrigin(0.5, 1).setScale(1.9).setDepth(13));
     // Maqui dorado: la meta / checkpoint final, con luz cálida que late
-    const glow = this.add.image(gx, GY - 170, 'glow').setScale(1.1).setAlpha(0.55).setBlendMode('ADD').setTint(0xffd27a).setDepth(14);
+    const glow = this.add.image(gx, gy - 170, 'glow').setScale(1.1).setAlpha(0.55).setBlendMode('ADD').setTint(0xffd27a).setDepth(14);
     this.tweens.add({ targets: glow, scale: 1.35, alpha: 0.3, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    this.add.particles(gx, GY - 170, 'dot', { speed: { min: 10, max: 40 }, lifespan: 1600, scale: { start: 0.6, end: 0 }, alpha: { start: 0.9, end: 0 },
+    this.add.particles(gx, gy - 170, 'dot', { speed: { min: 10, max: 40 }, lifespan: 1600, scale: { start: 0.6, end: 0 }, alpha: { start: 0.9, end: 0 },
       tint: [0xffe7a3, 0xffd27a], frequency: 160, blendMode: 'ADD' }).setDepth(15);
-    const gm = this.add.image(gx, GY - 170, 'maqui_gold').setScale(0.62).setDepth(15);
+    const gm = this.add.image(gx, gy - 170, 'maqui_gold').setScale(0.62).setDepth(15);
     this.tweens.add({ targets: gm, y: gm.y - 12, duration: 1200, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    this.goal = this.add.zone(gx, GY - 150, 120, 320); this.physics.add.existing(this.goal, true);
+    this.goal = this.add.zone(gx, gy - 150, 120, 320); this.physics.add.existing(this.goal, true);
 
     // Pudú
     const p = this.player = this.physics.add.sprite(120, GY - 120, 'pudu', 6).setScale(0.9).setDepth(20);
@@ -1461,18 +1504,10 @@ class Game extends Phaser.Scene {
     return out;
   }
 
-  // Isla de cualquier ancho: piezas superpuestas (espejadas y con panza más o menos honda) para que no se note el corte
+  // Isla ancha: imagen pre-armada con tramos del centro de la isla (tools/islas_anchas.py), dos variantes por ancho
   islandArt(x, y, w, depth = 14) {
-    if (w <= 260) return [this.add.image(x, y - ISL_TOP, 'island').setOrigin(0.5, 0).setDepth(depth)];
-    const rnd = new Phaser.Math.RandomDataGenerator(['isl' + x + '_' + y]), n = Math.ceil((w - 256) / 150) + 1, step = (w - 256) / (n - 1), out = [];
-    for (let i = 0; i < n; i++) {
-      const edge = i === 0 || i === n - 1;
-      const img = this.add.image(x - (w - 256) / 2 + i * step, y - ISL_TOP, 'island').setOrigin(0.5, 0)
-        .setFlipX(i === n - 1 ? true : i === 0 ? false : rnd.frac() < 0.5).setScale(1, edge ? 1 : rnd.realInRange(0.78, 1.08))
-        .setDepth(depth + (edge ? 0.02 : 0.01 * (i % 2)));
-      out.push(img);
-    }
-    return out;
+    const key = w > 260 ? islKey(x, w) : 'island';
+    return [this.add.image(x, y - ISL_TOP, this.textures.exists(key) ? key : 'island').setOrigin(0.5, 0).setDepth(depth)];
   }
 
   // Textura de neblina: manchas suaves repetibles en horizontal (se genera una vez)
@@ -1704,35 +1739,28 @@ class Game extends Phaser.Scene {
   updateFlood(time, dt) {
     const f = this.flood, p = this.player, cam = this.cameras.main, W = this.vw, H = this.vh;
     if (this.state === 'play' && this.started) {
-      if (f.wait > 0) f.wait -= dt; else f.x += f.v * Math.min(dt, 100) / 1000;
-      if (p.x - 30 < f.x) this.die();
+      if (f.wait > 0) f.wait -= dt; else f.y = Math.max(f.max, f.y - f.rise * Math.min(dt, 100) / 1000);
+      if (p.body.bottom > f.y + 26) this.die();
     }
-    // masa de agua: superficie con oleaje, cresta que se adelanta y frente con espuma (no una cortina de arriba abajo)
-    const g = f.g, t = time / 1000, x0 = cam.scrollX - 60, bot = this.camY + H + 80, sy = 250 + Math.sin(t * 1.3) * 6;
-    g.clear();
-    if (f.x > x0) {
-      const surf = [], front = [];
-      for (let x = x0; x < f.x - 70; x += 36) surf.push({ x, y: sy + Math.sin(x * 0.012 + t * 2.2) * 8 + Math.sin(x * 0.031 - t * 3.1) * 4 });
-      surf.push({ x: f.x - 46, y: sy - 16 + Math.sin(t * 3) * 4 }, { x: f.x - 8, y: sy - 10 }, { x: f.x + 16, y: sy + 8 });
-      for (let y = sy + 30; y <= bot; y += 22) {
-        const k = 1 - Math.min(1, (y - sy) / 360);
-        front.push({ x: f.x + 16 * k + Math.sin(y * 0.02 + t * 2.6) * 10 + Math.sin(y * 0.055 - t * 4.1) * 4, y });
-      }
-      const body = [{ x: x0, y: bot }, ...surf, ...front, { x: x0, y: bot }];
-      g.fillStyle(0x2f6480, 0.74).fillPoints(body, true);
-      g.fillStyle(0x86bdd4, 0.22).fillPoints([...surf, ...surf.slice().reverse().map(q => ({ x: q.x, y: q.y + 46 }))], true);
-      g.lineStyle(5, 0xdcf0f8, 0.6).strokePoints(surf);
-      g.lineStyle(7, 0xdcf0f8, 0.55).strokePoints([surf[surf.length - 1], ...front]);
-      g.lineStyle(3, 0xffffff, 0.4).strokePoints(front.map(q => ({ x: q.x - 12, y: q.y })));
-      this.floodSpray.emitting = true; this.sprayTop = sy - 20;
-    } else this.floodSpray.emitting = false;
-    // aviso: el borde izquierdo de la pantalla se tiñe de agua a medida que la crecida se acerca, y se oye el río
-    const danger = this.state === 'play' ? Phaser.Math.Clamp(1 - (p.x - f.x - 160) / 700, 0, 1) : 0;
-    this.floodEdge.setDisplaySize(W * 0.24, H).setAlpha(danger * 0.95);
+    // agua: cuerpo pintado + borde con oleaje que se desplaza (dos capas en sentidos opuestos)
+    const t = time / 1000, sy = f.y - this.camY;
+    const vis = sy < H + 40;
+    [this.waterBody, this.waterTop, this.waterTop2].forEach(o => o.setVisible(vis));
+    this.ripples.emitting = vis; this.debris.emitting = vis;
+    if (vis) {
+      const bh = Math.max(8, H - sy); this.waterBody.setPosition(0, sy + 22).setSize(W, bh); this.waterBody.tileScaleY = Math.max(1, bh / 512);
+      this.waterBody.tilePositionX = cam.scrollX * 0.9 + t * 14; this.waterBody.tilePositionY = Math.sin(t * 0.6) * 6;
+      this.waterTop.setPosition(0, sy - 14 + Math.sin(t * 1.4) * 2).setSize(W, 48); this.waterTop.tilePositionX = cam.scrollX + t * 26;
+      this.waterTop2.setPosition(0, sy - 8 + Math.sin(t * 1.1 + 1) * 2).setSize(W, 48); this.waterTop2.tilePositionX = cam.scrollX * 1.02 - t * 18;
+    }
+    // aviso: el borde de abajo se tiñe cuando el agua está cerca o fuera de la vista, y el río suena más
+    const dist = f.y - p.body.bottom;
+    const danger = this.state === 'play' ? Phaser.Math.Clamp(1 - (dist - 60) / 380, 0, 1) : 0;
+    this.floodEdge.setPosition(0, H).setDisplaySize(W, H * 0.22).setAlpha((vis ? 0.45 : 0.9) * danger);
     if (!this.registry.get('muted') && this.started) {
       let snd = this.sound.get('river');
       if (!snd) { snd = this.sound.add('river', { loop: true, volume: 0 }); snd.play(); }
-      snd.setVolume(this.state === 'play' ? 0.12 + danger * 0.55 : 0);
+      snd.setVolume(this.state === 'play' ? 0.1 + danger * 0.5 : 0);
     }
   }
   // Cámara: zoom R con origen arriba-izquierda; todo se trabaja en coordenadas lógicas (vw × vh).
@@ -1756,6 +1784,8 @@ class Game extends Phaser.Scene {
       const H = this.vh, sy = p.y - this.camY;
       let ty = this.camY;
       if (snap) ty = p.y - H * 0.58; else if (sy < H * 0.36) ty = p.y - H * 0.36; else if (sy > H * 0.6) ty = p.y - H * 0.6;
+      // con agua subiendo: bajar la cámara lo justo para que se vea la superficie (sin dejar al pudú sobre el 30 % superior)
+      if (this.flood) ty = Math.max(ty, Math.min(this.flood.y - H * 0.86, p.y - H * 0.3));
       const kk = snap ? 1 : 1 - Math.pow(1 - 0.1, dt / 16.7);
       this.camY = Phaser.Math.Clamp(this.camY + (ty - this.camY) * kk, this.top, this.baseCamY);
     }
@@ -1891,7 +1921,7 @@ class Game extends Phaser.Scene {
     if (this.registry.get('musicKey')) { this.sound.removeByKey(this.registry.get('musicKey')); this.registry.set('musicKey', null); }
     playSfx(this, 'bell', { volume: 0.7 });
     this.time.delayedCall(700, () => playSfx(this, 'm_win', { volume: 0.4 }));
-    this.sparkle.explode(40, this.L.goal, GY - 170);
+    this.sparkle.explode(40, this.L.goal, (this.L.goalY ?? GY) - 170);
     let done = []; try { done = JSON.parse(store('rpr-done') || '[]'); } catch (e) {}
     if (!done.includes(this.levelIndex)) { done.push(this.levelIndex); store('rpr-done', JSON.stringify(done)); }
     const secs = Math.round(this.elapsed * 10) / 10;
@@ -2016,7 +2046,6 @@ class Game extends Phaser.Scene {
     if (airAnim) p.play(b.velocity.y < 0 ? 'jump' : 'fall', true);
     else if (Math.abs(b.velocity.x) > 40) {
       p.play('run', true);
-      p.anims.timeScale = Phaser.Math.Clamp(Math.abs(b.velocity.x) / PHYS.maxRun, 0.55, 1);
       this.stepT -= dt;
       if (this.stepT <= 0) { playSfx(this, SFX.step, { volume: 0.22, rate: 0.9 + Math.random() * 0.2 }); this.stepT = 300; }
     } else p.play('idle', true);

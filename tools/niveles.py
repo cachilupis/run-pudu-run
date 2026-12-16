@@ -150,43 +150,41 @@ A.row(9070, -400, 4, 150); A.arc(9580, -360, 5, 60, 80); A.row(9930, -240, 3, 60
 A.row(10400, GY - 60, 3); A.arc(10560, GY - 210, 3, 60, 50)
 
 # =====================================================================
-# Nivel 6 · La crecida (orilla con lluvia, crecida + viento)
-B = Level(name='Nivel 6 · La crecida', preview=True, card=0, music='m_orilla', amb='amb_rain', mood='rain', width=12100,
+# Nivel 6 · La crecida (orilla con lluvia): el agua sube de a poco y el camino trepa hasta una meseta segura
+B = Level(name='Nivel 6 · La crecida', preview=True, card=0, music='m_orilla', amb='amb_rain', mood='rain', width=11200, top=-1750,
           sky=[0x55697a, 0x7d929d], skyFill=True, tint=0xbfcad6, bgTint=0xaebdca, playerTint=0xe6edf5,
           bg=[['w1_far', 0.02], ['b2_clouds', 0.05, 14], ['w1_mount', 0.12], ['w1_trees', 0.3], ['w1_near', 0.55]],
-          goal=11850, river=True, flood={'speed': 245, 'delay': 1800, 'start': -700})
-h1 = B.G(0, 1700); B.spike('spikes_a', 900); B.stumps.append([0.9, 1350])
-bridge = [B.C('a' if i % 2 else 'b', 1830 + i * 150, 470) for i in range(11)]
-h2 = B.G(3540, 4600); B.spike('spikes_b', 3820); B.spike('spike_c', 4270)
-j1 = B.I(4950, 420, 300)
-j2 = B.I(5550, 400, 560); B.spike('spikes_b', 5550, 410)
-B.wind.append([5830, 6720, -170, 2000, 1600])
-n1 = B.M(6110, 330, 0, 120, 3000, 280)
-q1 = B.P(6550, 440)
-h3 = B.G(6800, 8200); B.spike('spikes_a', 7150); B.stumps.append([1.0, 7520]); B.spike('spike_d', 7900)
-q2 = B.P(8450, 470); q3 = B.P(8950, 400)
-j3 = B.I(9500, 330, 360)
-h4 = B.G(10000, 11100); B.spike('spikes_a', 10380); B.spike('spike_c', 10720)
-B.wind.append([10150, 11000, -150, 1800, 1800])
-cz = B.C('c', 11250, 460)
-h5 = B.G(11420, 12100)
-B.decor += [['fern', 250], ['bush_s', 1150], ['bush_big', 3700], ['fern', 4450], ['bush_s', 6950], ['fern', 7700], ['bush_big', 10150], ['fern', 11600]]
-B.front += [[600, 'fern'], [4000, 'bush_big'], [7300, 'fern'], [11650, 'fern']]
-B.row(200, GY - 60, 3); B.arc(830, GY - 210, 4, 50, 60); B.arc(1280, GY - 220, 4, 50, 60)
-B.go(h1, bridge[0])
-for a, b in zip(bridge, bridge[1:]): B.go(a, b)
-B.go(bridge[-1], h2)
-B.row(1830, 400, 11, 150)
-B.arc(3760, GY - 210, 3, 60, 50); B.arc(4210, GY - 210, 3, 60, 50)
-B.go(h2, j1); B.hop(h2, j1, 3, 60); B.go(j1, j2); B.hop(j1, j2, 3, 50)
-B.arc(5470, 250, 4, 55, 60)
-B.go(j2, n1, cap=380 - 170); B.go(j2, n1); B.hop(j2, n1, 3, 50); B.go(n1, q1, cap=380 - 170); B.go(n1, q1); B.hop(n1, q1, 3, 60); B.go(q1, h3)
-B.row(6060, 180, 3, 60)
-B.arc(7090, GY - 210, 3, 60, 50); B.arc(7470, GY - 300, 3, 60, 50); B.arc(7840, GY - 210, 3, 60, 50)
-B.go(h3, q2); B.hop(h3, q2, 3, 40); B.go(q2, q3, want='doble'); B.arc(8560, 250, 5, 70, 110); B.go(q3, j3, want='doble'); B.arc(9060, 200, 5, 70, 100)
-B.go(j3, h4); B.hop(j3, h4, 4, 30)
-B.arc(10320, GY - 200, 3, 60, 50); B.arc(10660, GY - 200, 3, 60, 50)
-B.go(h4, cz); B.go(cz, h5); B.maq += [[11180, 380], [11250, 330], [11320, 380]]; B.row(11500, GY - 60, 3)
+          goal=10650, goalY=-1140, flood={'rise': 38, 'delay': 2500, 'start': GY + 260, 'max': -1000})
+h1 = B.G(0, 1600); B.spike('spikes_a', 820); B.stumps.append([0.9, 1260])
+j1 = B.I(1900, 470, 380)
+q1 = B.P(2350, 360)
+j2 = B.I(2860, 260, 520); B.spike('spikes_b', 2860, 270)
+c1 = B.C('a', 3270, 170); c2 = B.C('b', 3420, 120); c3 = B.C('c', 3570, 70)
+j3 = B.I(4050, -40, 380)
+n1 = B.M(4520, -150, 0, 130, 3200, 280)
+j4 = B.I(5050, -330, 440)
+B.wind.append([5260, 6420, -170, 2000, 1500])
+q2 = B.P(5600, -420); q3 = B.P(6010, -480)
+j5 = B.I(6560, -520, 360)
+k1 = B.B('a', 7050, -720)
+n2 = B.M(7600, -760, 140, 0, 3400, 300)
+j6 = B.I(8250, -850, 600); B.spike('spike_c', 8250, -840)
+j7 = B.I(8900, -1110, 300)
+cb = [B.C('a' if i % 2 else 'b', 9250 + i * 150, -1080) for i in range(4)]
+j8 = B.I(10450, -1150, 960)
+B.decor += [['fern', 250], ['bush_s', 1100]]
+B.front += [[600, 'fern']]
+B.row(200, GY - 60, 3); B.arc(750, GY - 210, 4, 50, 60); B.arc(1190, GY - 220, 4, 50, 60)
+seq = [h1, j1, q1, j2, c1, c2, c3, j3, n1, j4, q2, q3, j5, k1, n2, j6, j7] + cb + [j8]
+for a, b in zip(seq, seq[1:]):
+    kw = {}
+    if b in (q3, j5, j7): kw['want'] = 'doble'
+    B.go(a, b, **kw)
+    if a[0] not in 'c' and b[0] not in 'c': B.hop(a, b, 3, 60)
+B.go(j4, q2, cap=380 - 170); B.go(q2, q3, cap=380 - 170)
+B.row(2700, 180, 4, 70); B.row(3270, 90, 3, 150); B.row(3950, -110, 3, 60); B.row(4520, -330, 3, 0)
+B.row(4950, -400, 3, 60); B.row(6500, -590, 3, 60); B.row(8100, -920, 4, 70); B.row(9250, -1150, 4, 150)
+B.arc(10100, -1260, 5, 70, 60)
 
 if __name__ == '__main__':
     bad = A.validate('Ascenso') + B.validate('La crecida')
