@@ -21,7 +21,7 @@ function computeSize() {
 }
 // Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
 // Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
-const ASSET_V = '?v=20261218e';
+const ASSET_V = '?v=20261218f';
 // Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
 const DEPTH_FX = !/[?&]noprof\b/.test(location.search);
 const HI = 2;
@@ -568,7 +568,7 @@ class ButtonGroup {
 
 // ---------- Texturas generadas (brillo, aves, partículas) ----------
 // Panel de la interfaz: verde muy oscuro, borde dorado irregular y una línea interior tenue
-function drawOrganicPanel(g, x0, y0, x1, y1, U) {
+function drawOrganicPanel(g, x0, y0, x1, y1, U, fillA = 0.9) {
   const rough = (inset, seed) => {
     const pts = [], steps = 64, rr = 22 * U;
     const jitter = i => Math.sin(i * 12.9898 + seed) * 43758.5453 % 1 * 2.4 * U;
@@ -580,11 +580,76 @@ function drawOrganicPanel(g, x0, y0, x1, y1, U) {
     });
     return pts;
   };
-  const outer = rough(0, 1.7);
-  g.fillStyle(0x041012, 0.9).fillPoints(outer, true);
+  const outer = rough(0, 1.7); g.outerPts = outer;
+  g.fillStyle(0x041012, fillA).fillPoints(outer, true);
   g.lineStyle(2.2 * U, 0xc9a46c, 0.95).strokePoints(outer, true, true);
   g.lineStyle(1 * U, 0xc9a46c, 0.28).strokePoints(rough(7 * U, 4.2), true, true);
   return g;
+}
+
+// Textura orgánica sutil para el relleno de los paneles: fibras cortas y curvas y grano, como papel hecho a mano
+function makePanelGrain(scene) {
+  if (scene.textures.exists('panel_grain')) return;
+  const S = 256, ct = scene.textures.createCanvas('panel_grain', S, S), c = ct.getContext();
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // grano fino
+  const img = c.createImageData(S, S);
+  for (let i = 0; i < S * S; i++) { const v = rnd() < 0.5 ? 255 : 0, a = rnd() * 26; img.data.set([v, v, v, a], i * 4); }
+  c.putImageData(img, 0, 0);
+  // fibras: trazos curvos cortos claros y oscuros (se repiten sin costuras al dibujar también desplazadas)
+  c.lineCap = 'round';
+  for (let i = 0; i < 170; i++) {
+    const x = rnd() * S, y = rnd() * S, a = rnd() * Math.PI * 2, L = 8 + rnd() * 26, bend = (rnd() - 0.5) * 14;
+    const light = rnd() < 0.55;
+    c.strokeStyle = light ? `rgba(230,211,177,${0.05 + rnd() * 0.08})` : `rgba(0,0,0,${0.08 + rnd() * 0.1})`;
+    c.lineWidth = 0.6 + rnd() * 1.1;
+    for (const [ox, oy] of [[0, 0], [-S, 0], [S, 0], [0, -S], [0, S]]) {
+      const ex = x + Math.cos(a) * L, ey = y + Math.sin(a) * L;
+      c.beginPath(); c.moveTo(x + ox, y + oy);
+      c.quadraticCurveTo((x + ex) / 2 - Math.sin(a) * bend + ox, (y + ey) / 2 + Math.cos(a) * bend + oy, ex + ox, ey + oy); c.stroke();
+    }
+  }
+  ct.refresh();
+}
+// Panel orgánico "esmerilado": lo que queda detrás se ve desenfocado a través de un relleno semitransparente con textura.
+// Desenfoque y textura van debajo de todo lo que se cree después (botones y textos quedan nítidos).
+function frostedPanel(scene, x0, y0, x1, y1, U) {
+  const behind = scene.children.list.filter(o => o.visible && o.alpha > 0 && o.scrollFactorX !== 0);   // lo que ya está en pantalla (sin los botones fijos de las esquinas)
+  const webgl = scene.renderer.type === Phaser.WEBGL, objs = [];
+  const g = drawOrganicPanel(scene.add.graphics(), x0, y0, x1, y1, U, webgl ? 0.58 : 0.9), pts = g.outerPts;
+  const w = Math.ceil(x1 - x0), h = Math.ceil(y1 - y0);
+  if (webgl) {
+    // copia del fondo a baja resolución bajo el panel, redibujada ~20 veces por segundo y desenfocada.
+    // Las esquinas fuera del borde irregular se borran en la propia copia (sin máscaras, que cuestan en celulares).
+    const q = 0.35;
+    const rt = scene.add.renderTexture(x0, y0, Math.max(2, Math.ceil(w * q)), Math.max(2, Math.ceil(h * q))).setOrigin(0).setScale(1 / q);
+    rt.camera.setZoom(q).setOrigin(0).setScroll(x0, y0);
+    rt.preFX.addBlur(0, 2, 2, 1, 0xffffff, 3);
+    const outside = scene.make.graphics({}, false), m = 8 * U;
+    let k0 = 0; pts.forEach((p, i) => { if (p.x + p.y < pts[k0].x + pts[k0].y) k0 = i; });
+    const hole = []; for (let i = 0; i <= pts.length; i++) hole.push(pts[(k0 - i + pts.length * 2) % pts.length]);
+    outside.fillStyle(0xffffff).fillPoints([{ x: x0 - m, y: y0 - m }, { x: x1 + m, y: y0 - m }, { x: x1 + m, y: y1 + m }, { x: x0 - m, y: y1 + m }, { x: x0 - m, y: y0 - m }, ...hole], true);
+    let last = 0;
+    const redraw = () => {
+      const t = performance.now(); if (!rt.active || t - last < 48) return; last = t;
+      rt.clear(); rt.draw(behind.filter(o => o.active && o.visible)); rt.erase(outside);
+    };
+    redraw(); scene.events.on('postupdate', redraw);
+    rt.once('destroy', () => { scene.events.off('postupdate', redraw); outside.destroy(); });
+    scene.children.moveBelow(rt, g); objs.push(rt);
+  }
+  objs.push(g);
+  // textura orgánica recortada a la forma del panel (una imagen fija, sin máscara)
+  makePanelGrain(scene);
+  const key = `pgrain_${w}x${h}_${Math.round(U * 100)}`;
+  if (!scene.textures.exists(key)) {
+    const ct = scene.textures.createCanvas(key, w, h), c = ct.getContext();
+    c.beginPath(); pts.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](p.x - x0, p.y - y0)); c.closePath(); c.clip();
+    c.fillStyle = c.createPattern(scene.textures.get('panel_grain').getSourceImage(), 'repeat'); c.fillRect(0, 0, w, h);
+    ct.refresh();
+  }
+  objs.push(scene.add.image(x0, y0, key).setOrigin(0).setAlpha(0.9));
+  return { g, objs };
 }
 
 // Pantalla de carga: consejos de juego y datos del pudú (se alternan)
@@ -802,7 +867,7 @@ class Preload extends Phaser.Scene {
     // carta de consejo / dato, con el panel de la interfaz
     const CW = port ? W * 0.9 : Math.min(W * 0.62, 640 * U), CH = (port ? 136 : 104) * U;
     const cy0 = this.ldPct.y + 30 * U, cx0 = W / 2 - CW / 2;
-    drawOrganicPanel(this.add.graphics(), cx0, cy0, cx0 + CW, cy0 + CH, U);
+    frostedPanel(this, cx0, cy0, cx0 + CW, cy0 + CH, U);
     const iconX = cx0 + 44 * U;
     this.ldIconHalo = this.add.image(iconX, cy0 + CH / 2, 'ld_glow').setTint(0xa86bff).setAlpha(0.35).setScale(1.2 * U).setBlendMode('ADD');
     this.ldIcon = this.add.image(iconX, cy0 + CH / 2, 'ld_maqui').setScale(0.75 * U);
@@ -1113,12 +1178,11 @@ class Menu extends Phaser.Scene {
   // Panel oscuro con borde orgánico dibujado en vector (se adapta a cualquier tamaño sin pixelarse)
   organicPanel(x0, y0, x1, y1) {
     const U = this.U, cx = (x0 + x1) / 2, PW = x1 - x0;
-    const g = drawOrganicPanel(this.add.graphics(), x0, y0, x1, y1, U);
+    const { g, objs } = frostedPanel(this, x0, y0, x1, y1, U);
     // brillo suave arriba
     const shine = this.add.image(cx, y0 + 40 * U, 'glow').setTint(0x6fb3a8).setAlpha(0.12).setScale(PW / 160, 0.5 * U).setBlendMode('ADD');
-    this.panel.push(g, shine);
-    g.setAlpha(0); shine.setAlpha(0);
-    this.tweens.add({ targets: g, alpha: 1, duration: 280 }); this.tweens.add({ targets: shine, alpha: 0.12, duration: 280 });
+    this.panel.push(...objs, shine);
+    objs.forEach(o => { const a = o.alpha; o.setAlpha(0); this.tweens.add({ targets: o, alpha: a, duration: 280 }); }); shine.setAlpha(0); this.tweens.add({ targets: shine, alpha: 0.12, duration: 280 });
     return g;
   }
   // Ranking en línea: panel con podio (top 3), top 10 destacado y lista desplazable hasta el top 100
