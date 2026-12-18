@@ -21,7 +21,7 @@ function computeSize() {
 }
 // Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
 // Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
-const ASSET_V = '?v=20261218g';
+const ASSET_V = '?v=20261218h';
 // Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
 const DEPTH_FX = !/[?&]noprof\b/.test(location.search);
 const HI = 2;
@@ -338,6 +338,12 @@ const Ranking = {
     const j = await r.json();
     return { scores: j.scores || [], players: j.players || (j.scores || []).length, me: j.me || null };
   },
+  // vale de partida: se pide al empezar cada nivel con ranking (sin él, el servidor no acepta la marca)
+  async start(level) {
+    const r = await fetch('/api/scores', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'start', level, uid: UID }) });
+    if (!r.ok) throw new Error('vale ' + r.status);
+    return (await r.json()).token;
+  },
   async submit(entry) {
     const r = await fetch('/api/scores', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...entry, uid: UID }) });
     if (!r.ok) throw new Error('ranking ' + r.status);
@@ -345,7 +351,7 @@ const Ranking = {
   },
   name() { return store('rpr-name') || ''; },
   bestLocal(level) { try { return JSON.parse(store('rpr-best-' + level) || 'null'); } catch (e) { return null; } },
-  saveLocal(level, e) { const b = this.bestLocal(level); if (!b || e.score > b.score) { store('rpr-best-' + level, JSON.stringify(e)); return true; } return false; },
+  saveLocal(level, e) { const b = this.bestLocal(level); if (!b || e.score > b.score) { store('rpr-best-' + level, JSON.stringify({ ...e, run: undefined })); return true; } return false; },
 };
 // Coordenadas del juego → pantalla (para ubicar campos HTML sobre el lienzo)
 function toScreen(scene, x, y) {
@@ -1373,6 +1379,9 @@ class Game extends Phaser.Scene {
     this.front = []; this.rayGroups = this.clouds = this.leaves = this.fireflies = this.sun = this.touchUI = null; this.rootDefs = [];
     this.state = 'play'; this.maquis = 0;
     track('start', { level: this.slot });
+    // recorrido para el ranking: posición cada 1/4 s y dónde se tomó cada maqui (el servidor lo revisa)
+    this.run = { token: null, trace: [], picks: [], next: 0, clock: 0 };
+    if (PROD && this.slot < PUB * 2) { const run = this.run; Ranking.start(this.slot).then(t => { run.token = t; }).catch(() => {}); }
     this.registry.set('wantMusic', L.music); this.registry.set('wantAmb', L.amb);
     this.top = L.top === undefined ? null : L.top;   // niveles altos: la cámara sube con el pudú hasta aquí
     this.physics.world.setBounds(0, (this.top ?? 0) - 600, L.width, DEEP + 600 - (this.top ?? 0));
@@ -2215,8 +2224,15 @@ class Game extends Phaser.Scene {
   }
 
   updateHud() { this.hud.setText(`${this.maquis} / ${this.maquiTotal}`); if (this.hudPlate) this.hudPlate.setSize((this.hud.width + 52 * this.U) / (0.62 * this.U) * PILL, 63 * PILL); }
+  sampleRun(force) {
+    const r = this.run, ms = r ? Math.round(r.clock) : 0;
+    if (!r || (!force && ms < r.next) || r.trace.length >= 3990) return;
+    r.trace.push([ms, Math.round(this.player.x), Math.round(this.player.y)]);
+    r.next = ms + (ms < 240000 ? 250 : 1000);
+  }
   collect(m) {
     if (!m.active) return;
+    if (this.run) this.run.picks.push([Math.round(this.run.clock), Math.round(m.x), Math.round(m.y)]);
     this.sparkle.explode(10, m.x, m.y); if (m.halo) m.halo.destroy(); m.destroy();
     this.maquis++; this.updateHud();
     this.tweens.add({ targets: this.hudIcon, scale: 0.44 * this.U, duration: 90, yoyo: true });
@@ -2246,7 +2262,8 @@ class Game extends Phaser.Scene {
     let done = []; try { done = JSON.parse(store('rpr-done') || '[]'); } catch (e) {}
     if (!done.includes(this.levelIndex)) { done.push(this.levelIndex); store('rpr-done', JSON.stringify(done)); }
     const secs = Math.round(this.elapsed * 10) / 10;
-    this.result = { level: this.levelIndex, slot: this.slot, hard: this.hard, maquis: this.maquis, total: this.maquiTotal, time: secs, score: calcScore(this.levelIndex, this.maquis, secs) };
+    this.sampleRun(true);
+    this.result = { level: this.levelIndex, slot: this.slot, hard: this.hard, maquis: this.maquis, total: this.maquiTotal, time: secs, score: calcScore(this.levelIndex, this.maquis, secs), run: this.run };
     this.result.record = Ranking.saveLocal(this.slot, this.result);
     const before = Stars.total();
     this.result.stars = starsFor(this.result);
@@ -2317,6 +2334,9 @@ class Game extends Phaser.Scene {
     if (this.started) {
       this.elapsed += Math.min(dt, 100) / 1000;   // tope por si el navegador se congela un instante
       this.timerTxt.setText(fmtTime(this.elapsed));
+      // reloj del recorrido: sigue al motor de física (el cronómetro del jugador ignora los tirones largos, la física no)
+      if (this.run) this.run.clock += Math.min(dt, 250);
+      this.sampleRun();
     }
     // solo "blocked": los overlaps (maquis, espinas, meta) también marcan "touching" y daban saltos infinitos
     // sobre una plataforma móvil el pudú queda pegado a su superficie (antes perdía el contacto
@@ -2581,7 +2601,7 @@ class Overlay extends Phaser.Scene {
     const { x, y } = this.rankSlot;
     const send = (name, form) => {
       if (form) { form.busy(true); form.msg('Guardando…'); } else this.rankStatus('Guardando en el ranking…');
-      Ranking.submit({ level: res.slot ?? res.level, name, maquis: res.maquis, time: res.time }).then(r => {
+      Ranking.submit({ level: res.slot ?? res.level, name, maquis: res.maquis, time: res.time, token: res.run && res.run.token, trace: res.run && res.run.trace, picks: res.run && res.run.picks }).then(r => {
         store('rpr-name', name);
         if (form) form.remove();
         if (this.closing || !this.scene.isActive()) return;

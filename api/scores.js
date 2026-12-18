@@ -3,7 +3,8 @@
 // POST /api/scores  { level, name, maquis, time, uid }  → guarda tu mejor marca (el puntaje se recalcula aquí)
 // Cada jugador (uid anónimo guardado en su navegador) aparece una vez por nivel, con su mejor puntaje.
 import { put } from '@vercel/blob';
-import { TOTAL, MIN_TIME, NAME_RE, UID_RE, score, rankValue, hasRedis, hasBlob, redis, body, limited, blobScores } from './_db.js';
+import { TOTAL, MIN_TIME, NAME_RE, UID_RE, score, rankValue, hasRedis, hasBlob, redis, body, limited, blobScores, checkRun } from './_db.js';
+import { randomBytes } from 'node:crypto';
 
 const TOP = 100;
 const zkey = l => `rpr:lb:L${l}`, hkey = l => `rpr:lbd:L${l}`;
@@ -55,6 +56,15 @@ export default async function handler(req, res) {
     }
     if (req.method === 'POST') {
       const b = body(req);
+      // inicio de partida: entrega un vale de un solo uso (vence en 3 horas)
+      if (b.action === 'start') {
+        const level = Number(b.level), uid = String(b.uid || '');
+        if (!hasRedis || !(level in TOTAL) || !UID_RE.test(uid)) return res.status(400).json({ error: 'datos inválidos' });
+        if (await limited(req, 'run', 40)) return res.status(429).json({ error: 'demasiados intentos' });
+        const token = randomBytes(16).toString('hex');
+        await redis([['SET', `rpr:run:${token}`, JSON.stringify({ level, uid, t0: Date.now() }), 'EX', 10800]]);
+        return res.status(200).json({ token });
+      }
       const level = Number(b.level), maquis = Number(b.maquis), time = Math.round(Number(b.time) * 10) / 10;
       const name = String(b.name || '').trim(), uid = String(b.uid || '');
       if (!(level in TOTAL) || !Number.isInteger(maquis) || maquis < 0 || maquis > TOTAL[level]
@@ -72,6 +82,14 @@ export default async function handler(req, res) {
       }
       if (!UID_RE.test(uid)) return res.status(400).json({ error: 'jugador inválido' });
       if (await limited(req, 'score', 20)) return res.status(429).json({ error: 'demasiados intentos' });
+      // la marca debe venir de una partida real (ver checkRun en _db.js)
+      const token = /^[a-f0-9]{32}$/.test(String(b.token || '')) ? b.token : null;
+      const [runRaw] = token ? await redis([['GETDEL', `rpr:run:${token}`]]) : [null];
+      let run = null; try { run = JSON.parse(runRaw); } catch (e) {}
+      if (!run || run.level !== level || run.uid !== uid) return res.status(400).json({ error: 'partida no válida' });
+      if ((Date.now() - run.t0) / 1000 < time - 1) return res.status(400).json({ error: 'partida no válida' });
+      const bad = checkRun(level, time, maquis, b.trace, b.picks, Date.now() - run.t0);
+      if (bad) { console.warn('ranking rechazado', level, uid, bad); return res.status(400).json({ error: 'partida no válida' }); }
       await migrate(level);
       const val = rankValue(sc, time);
       const [prev] = await redis([['ZSCORE', zkey(level), uid]]);
