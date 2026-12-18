@@ -21,7 +21,7 @@ function computeSize() {
 }
 // Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
 // Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
-const ASSET_V = '?v=20261218d';
+const ASSET_V = '?v=20261218e';
 // Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
 const DEPTH_FX = !/[?&]noprof\b/.test(location.search);
 const HI = 2;
@@ -597,16 +597,14 @@ const LOAD_TIPS = [
   'En La crecida el agua no deja de subir: busca siempre terreno alto.',
   'El reloj parte cuando te mueves por primera vez: mira el camino antes de correr.',
   'Junta casi todos los maquis y termina rápido para ganar las 3 estrellas.',
+  'En Difícil hay más espinas, el doble salto es más débil y las plataformas van más rápido.',
 ];
 const LOAD_TIPS_TOUCH = ['Pon el teléfono en horizontal para ver más del bosque.'];
-const LOAD_FACTS = [
-  'El pudú está entre los ciervos más pequeños del mundo: mide unos 40 cm de alto.',
-  'El pudú vive en los bosques lluviosos del sur de Chile y Argentina.',
-  'Los pudúes machos tienen cuernos cortos y rectos, como pequeñas espigas.',
-  'Las crías de pudú nacen con manchas claras en el lomo, que las ayudan a esconderse.',
-  'El pudú come hojas, brotes, flores y frutos del bosque.',
-  'El maqui es un arbusto nativo del sur de Chile; su fruto es una baya morada.',
-];
+const LOAD_FACTS = [   // cortos y ligados al juego: que se entiendan sin conocer el pudú ni el sur de Chile
+  'El pudú es uno de los ciervos más pequeños del mundo: por eso salta tan ágil.',
+  'El pudú vive escondido en los bosques lluviosos del sur de Chile, como los de este juego.',
+  'El maqui es un fruto morado del sur de Chile, y al pudú le encantan los frutos del bosque.',
+]
 
 // Distorsión bajo el agua (WebGL): ondula lo que queda bajo la línea del agua; los botones táctiles quedan fuera
 const WATER_FRAG = `
@@ -814,9 +812,10 @@ class Preload extends Phaser.Scene {
       wordWrap: { width: tw, useAdvancedWrap: true }, lineSpacing: 2 * U }).setOrigin(0.5, 0);
     const tips = LOAD_TIPS.concat(IS_TOUCH() ? LOAD_TIPS_TOUCH : []);
     this.ldCards = []; let ti = Math.floor(Math.random() * tips.length), fi = Math.floor(Math.random() * LOAD_FACTS.length);
-    for (let i = 0; i < 6; i++) { this.ldCards.push(['Consejo', tips[(ti + i) % tips.length]], ['¿Sabías que…?', LOAD_FACTS[(fi + i) % LOAD_FACTS.length]]); }
+    // sobre todo consejos: dos consejos y luego un dato
+    for (let i = 0; i < 6; i++) { this.ldCards.push(['Consejo', tips[(ti + 2 * i) % tips.length]], ['Consejo', tips[(ti + 2 * i + 1) % tips.length]], ['¿Sabías que…?', LOAD_FACTS[(fi + i) % LOAD_FACTS.length]]); }
     this.ldCard = -1; this.nextCard(true);
-    this.cardAt = performance.now(); this.cardDelay = 2200;   // reloj real: el del juego se frena si el navegador va lento cargando
+    this.cardAt = performance.now(); this.cardDelay = 4500;   // tiempo para leer con calma; reloj real: el del juego se frena si el navegador va lento cargando
     this.events.on('update', this.tickLoader, this);
     this.events.once('shutdown', () => this.events.off('update', this.tickLoader, this));
   }
@@ -829,7 +828,7 @@ class Preload extends Phaser.Scene {
   tickLoader(time, dt) {
     if (!this.ldPudu) return;
     const now = performance.now(), rdt = Math.min(120, now - (this.lastT || now)) / 1000; this.lastT = now;   // reloj real
-    if (now - this.cardAt > this.cardDelay) { this.cardAt = now; this.cardDelay = 3400; this.nextCard(); }
+    if (now - this.cardAt > this.cardDelay) { this.cardAt = now; this.cardDelay = 5000; this.nextCard(); }
     const { gy, k, cx, speed } = this.ld, p = this.ldPudu;
     // el suelo y los maquis pasan a la velocidad del paso del pudú
     this.ldGround.tilePositionX += speed * rdt / this.ldGround.tileScaleX;
@@ -1020,7 +1019,22 @@ class Menu extends Phaser.Scene {
   showLevels() {
     this.clearPanel(); this.view = 'levels';
     if (this.hint) this.hint.setVisible(false);
-    const hard = HARD(), n = PLAY, U = this.U;
+    const hard = HARD(), n = PLAY, U = this.U, { W, H } = view(this);
+    // con más niveles la lista se aprieta para caber bajo el logo; si ni así cabe, la lista va en un panel propio
+    // centrado en la pantalla (bajo los botones de las esquinas), que tapa la ilustración en vez de quedar encima de ella
+    const items = PLAY + 2;
+    let y0 = this.btnY, gap = Math.min(this.gap, (H - 28 * U - y0) / (items - 1)), boxed = false, infoY = this.btnY + (n + 2) * this.gap - 6 * U;
+    if (gap < 36 * U) {
+      boxed = true;
+      const top = this.portrait ? 64 * U : 10 * U, avail = H - 12 * U - top;
+      gap = Math.min(this.gap, avail / (items + 1));
+      const bh = gap * (items + 1);
+      const py0 = top + Math.max(0, (avail - bh) / 2), py1 = py0 + bh;
+      y0 = py0 + gap * 0.7; infoY = y0 + (items - 1) * gap + gap * 0.72;
+      const pw = this.portrait ? Math.min(W * 0.94, 460 * U) : Math.min(W * 0.52, 560 * U);
+      this.organicPanel(this.colX - pw / 2, py0, this.colX + pw / 2, py1);
+    }
+    this.showLogo(!boxed);
     // Arriba, un selector de dos opciones siempre visible: Normal | Difícil (la activa va rellena)
     this.group = new ButtonGroup(this, [
       { id: 'mode', label: 'Normal         Difícil' },
@@ -1050,11 +1064,10 @@ class Menu extends Phaser.Scene {
       const od = mb.destroy.bind(mb); mb.destroy = () => { od(); extra.forEach(e => e[0].destroy()); };
       mb.hover = on => g.setAlpha(on ? 1 : 0.9);
     }
-    // con más niveles la lista se aprieta para caber; si ni así cabe, ocupa el espacio del logo
-    const items = PLAY + 2, bottom = view(this).H - 28 * U;
-    let y0 = this.btnY, gap = Math.min(this.gap, (bottom - y0) / (items - 1));
-    if (gap < 36 * U) { y0 = 46 * U; gap = Math.min(this.gap, (bottom - y0) / (items - 1)); this.showLogo(false); } else this.showLogo(true);
-    this.group.layout(this.colX, y0, gap); this.group.intro(0);
+    this.group.layout(this.colX, y0, gap);
+    // dentro del panel, cada nivel y sus 3 maquis van centrados juntos (si no, los maquis tocan el borde)
+    if (boxed) this.group.items.forEach(b => { if (b.id.startsWith('L')) b.setPos(b.x - 31 * U, b.y); });
+    this.group.intro(0);
     // estrellas ganadas por nivel (maquis dorados) a la derecha de cada nivel, en el modo elegido
     const st = Stars.all();
     this.group.items.forEach((b, i) => {
@@ -1070,8 +1083,8 @@ class Menu extends Phaser.Scene {
       }
     });
     const info = hard ? 'Más espinas · doble salto débil · plataformas rápidas' : `Estrellas: ${Stars.total()} / ${MAX_STARS()}`;
-    const ty = this.btnY + (n + 2) * this.gap - 6 * U;
-    if (ty > view(this).H - 16 * U) return;   // sin espacio (pantallas bajas): no se muestra cortado
+    const ty = infoY;
+    if (ty > H - 16 * U) return;   // sin espacio (pantallas bajas): no se muestra cortado
     const tot = this.add.text(this.colX, ty, info,
       { fontFamily: FONT, fontSize: Math.round(14 * U), fontStyle: '700', color: hard ? '#ffb08f' : '#9fc7b8' }).setOrigin(0.5).setAlpha(0);
     this.tweens.add({ targets: tot, alpha: 0.95, duration: 400, delay: 350 }); this.panel.push(tot);
