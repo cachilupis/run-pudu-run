@@ -21,7 +21,7 @@ function computeSize() {
 }
 // Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
 // Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
-const ASSET_V = '?v=20261218f';
+const ASSET_V = '?v=20261218g';
 // Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
 const DEPTH_FX = !/[?&]noprof\b/.test(location.search);
 const HI = 2;
@@ -1130,18 +1130,22 @@ class Menu extends Phaser.Scene {
       mb.hover = on => g.setAlpha(on ? 1 : 0.9);
     }
     this.group.layout(this.colX, y0, gap);
-    // dentro del panel, cada nivel y sus 3 maquis van centrados juntos (si no, los maquis tocan el borde)
-    if (boxed) this.group.items.forEach(b => { if (b.id.startsWith('L')) b.setPos(b.x - 31 * U, b.y); });
+    // los niveles van como una tabla: nombres alineados a la izquierda y los 3 maquis en una misma columna,
+    // y el bloque completo (nombres + maquis) centrado en la columna del menú
+    const lv = this.group.items.filter(b => b.id.startsWith('L'));
+    const nameW = Math.max(...lv.map(b => b.txt.displayWidth)), starGap = 19 * U, starsX = nameW + 16 * U;
+    const tableL = this.colX - (starsX + 2 * starGap + 9 * U) / 2;
+    lv.forEach(b => b.setPos(tableL + b.txt.displayWidth / 2, b.y));
     this.group.intro(0);
     // estrellas ganadas por nivel (maquis dorados) a la derecha de cada nivel, en el modo elegido
     const st = Stars.all();
     this.group.items.forEach((b, i) => {
       if (!b.id.startsWith('L')) return;
       const li = +b.id.slice(1);
-      const x0 = b.x + b.pill.width / PILL * b.k / 2 + 4 * U, got = st[slotOf(li, hard)] || 0;
+      const x0 = tableL + starsX, got = st[slotOf(li, hard)] || 0;
       for (let j = 0; j < 3; j++) {
         const on = j < got;
-        const m = this.add.image(x0 + j * 19 * U, b.y, 'maqui_gold').setScale(0.085 * U).setAlpha(0);
+        const m = this.add.image(x0 + j * starGap, b.y, 'maqui_gold').setScale(0.085 * U).setAlpha(0);
         if (!on) m.setTint(0x33424a); else if (hard) m.setTint(0xffb08f);
         this.tweens.add({ targets: m, alpha: on ? 1 : 0.55, duration: 300, delay: 150 + i * 70 + j * 40 });
         this.panel.push(m);
