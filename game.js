@@ -21,7 +21,7 @@ function computeSize() {
 }
 // Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
 // Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
-const ASSET_V = '?v=20261218b';
+const ASSET_V = '?v=20261218c';
 // Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
 const DEPTH_FX = !/[?&]noprof\b/.test(location.search);
 const HI = 2;
@@ -718,7 +718,7 @@ class Boot extends Phaser.Scene {
   create() {
     const t = this.textures.createCanvas('ld_glow', 64, 64), c = t.getContext(), g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
     g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); t.refresh();
-    this.anims.create({ key: 'ld_run', frames: this.anims.generateFrameNumbers('pudu', { frames: ANIM.run }), frameRate: 20, repeat: -1 });
+    this.anims.create({ key: 'ld_run', frames: this.anims.generateFrameNumbers('pudu', { frames: ANIM.run }), frameRate: 15, repeat: -1 });   // trote tranquilo (4 refrescos por dibujo a 60 Hz)
     this.anims.create({ key: 'ld_hop', frames: this.anims.generateFrameNumbers('pudu', { frames: [7, 8, 9, 9, 10] }), frameRate: 12, repeat: 0 });
     // la letra de la interfaz antes de escribir (máximo 1,5 s de espera)
     const go = () => { if (!this.started) { this.started = true; this.scene.start('Preload'); } };
@@ -789,7 +789,7 @@ class Preload extends Phaser.Scene {
       this.ldGround.setMask(mk.createBitmapMask());
     }
     const ps = 0.62 * k;                                         // escala del pudú
-    this.ld = { gy, k, ps, cx: W / 2, speed: PHYS.maxRun * ps / 0.9, x0: gx0, x1: gx0 + GW };
+    this.ld = { gy, k, ps, cx: W / 2, speed: PHYS.maxRun * 0.75 * ps / 0.9, x0: gx0, x1: gx0 + GW };   // 15/20 de la velocidad del juego: el suelo sigue al paso
     this.ldShadow = this.add.ellipse(W / 2, gy + 6 * k, 90 * k, 14 * k, 0x000000, 0.35);
     this.ldPudu = this.add.sprite(W / 2, gy + 4 * k, 'pudu', 0).setOrigin(0.5, 200 / 208).setScale(ps).play('ld_run');
     this.ldPudu.on('animationcomplete-ld_hop', () => this.ldPudu.play('ld_run'));
@@ -834,8 +834,7 @@ class Preload extends Phaser.Scene {
     // el suelo y los maquis pasan a la velocidad del paso del pudú
     this.ldGround.tilePositionX += speed * rdt / this.ldGround.tileScaleX;
     const hop = p.anims.currentAnim && p.anims.currentAnim.key === 'ld_hop';
-    const bob = hop ? 0 : -Math.abs(Math.sin(now / 1000 * Math.PI * 20 / 11 * 2)) * 3 * k;   // leve rebote al ritmo del galope
-    if (!hop) p.y = gy + 4 * k + bob;
+    if (!hop) p.y = gy + 4 * k;   // sin rebote extra: el dibujo ya trae su propio movimiento
     this.ldShadow.setScale(hop ? 0.7 : 1, 1).setAlpha(hop ? 0.2 : 0.35);
     this.ldDust.setPosition(cx - 34 * k, gy - 4 * k); this.ldDust.emitting = !hop;
     // de vez en cuando aparece un maqui; uno de cada tres va alto y el pudú da un saltito para atraparlo
