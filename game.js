@@ -21,7 +21,7 @@ function computeSize() {
 }
 // Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
 // Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
-const ASSET_V = '?v=20261218a';
+const ASSET_V = '?v=20261218b';
 // Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
 const DEPTH_FX = !/[?&]noprof\b/.test(location.search);
 const HI = 2;
@@ -711,15 +711,15 @@ class Boot extends Phaser.Scene {
   preload() {
     const A = 'assets/load/', V = ASSET_V;
     this.load.image('ld_bg', A + 'bg.webp' + V); this.load.image('ld_logo', A + 'logo_s.webp' + V);
-    this.load.image('ld_gold', A + 'gold_s.webp' + V); this.load.image('ld_maqui', 'assets/maqui.png' + V);
-    this.load.image('ld_isl', 'assets/isl/isl_960_1.webp' + V);
-    this.load.spritesheet('ld_pudu', A + 'pudu_s.webp' + V, { frameWidth: 106, frameHeight: 125 });
+    this.load.image('ld_maqui', 'assets/maqui.png' + V);
+    this.load.image('ld_ground', A + 'ground.webp' + V);
+    this.load.spritesheet('pudu', 'assets/pudu_run.png' + V, { frameWidth: 177, frameHeight: 208 });   // la misma del juego: nítida y queda en caché
   }
   create() {
     const t = this.textures.createCanvas('ld_glow', 64, 64), c = t.getContext(), g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
     g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); t.refresh();
-    this.anims.create({ key: 'ld_run', frames: this.anims.generateFrameNumbers('ld_pudu', { frames: ANIM.run }), frameRate: 20, repeat: -1 });
-    this.anims.create({ key: 'ld_idle', frames: this.anims.generateFrameNumbers('ld_pudu', { frames: ANIM.idle }), frameRate: 1, repeat: -1 });
+    this.anims.create({ key: 'ld_run', frames: this.anims.generateFrameNumbers('pudu', { frames: ANIM.run }), frameRate: 20, repeat: -1 });
+    this.anims.create({ key: 'ld_hop', frames: this.anims.generateFrameNumbers('pudu', { frames: [7, 8, 9, 9, 10] }), frameRate: 12, repeat: 0 });
     // la letra de la interfaz antes de escribir (máximo 1,5 s de espera)
     const go = () => { if (!this.started) { this.started = true; this.scene.start('Preload'); } };
     if (document.fonts && document.fonts.load) Promise.race([Promise.all([document.fonts.load('700 20px Alegreya'), document.fonts.load('500 16px Alegreya')]), new Promise(r => setTimeout(r, 1500))]).then(go, go);
@@ -746,7 +746,7 @@ class Preload extends Phaser.Scene {
       .forEach(k => this.load.image(k, A + k + '.png' + V));
     ['card_L0', 'card_L1', 'card_L2'].forEach(k => this.load.image(k, A + k + '.jpg' + V));
     GALLERY.forEach(g => this.load.image('thumb_' + g.id, A + 'descargas/thumb_' + g.id + '.webp' + V));
-    this.load.spritesheet('pudu', A + 'pudu_run.png' + V, { frameWidth: 177, frameHeight: 208 });
+    if (!this.textures.exists('pudu')) this.load.spritesheet('pudu', A + 'pudu_run.png' + V, { frameWidth: 177, frameHeight: 208 });
     const wide = new Set();
     LEVELS.forEach(L => { (L.islands || []).forEach(([x, , w]) => w > 260 && wide.add(islKey(x, w))); (L.movers || []).forEach(m => m[5] > 260 && wide.add(islKey(m[0], m[5]))); });
     wide.forEach(k => this.load.image(k, A + 'isl/' + k + '.webp' + V));
@@ -768,40 +768,42 @@ class Preload extends Phaser.Scene {
 
   buildLoader() {
     const { W, H } = view(this), U = uiK(this), port = H > W;
-    this.target = 0; this.shown = 0; this.done = false; this.leaving = false; this.t0 = this.time.now;
+    this.target = 0; this.shown = 0; this.done = false; this.leaving = false; this.t0 = performance.now();
     // fondo oscuro (el bosque en penumbra): se entiende que es una carga, no una partida
     const bg = this.add.image(W / 2, H / 2, 'ld_bg'); bg.setScale(Math.max(W / bg.width, H / bg.height));
     const lg = this.add.image(W / 2, 0, 'ld_logo').setOrigin(0.5, 0);
-    lg.setScale(Math.min((port ? W * 0.78 : W * 0.3) / lg.width, (port ? H * 0.26 : H * 0.36) / lg.height)).setY(port ? H * 0.11 : H * 0.03);
-    // la isla por donde corre el pudú (borde de abajo irregular, de las islas del juego)
-    const IW = port ? W * 0.94 : Math.min(W * 0.66, 900 * U), k = IW / 960;
-    const gy = port ? H * 0.55 : Math.max(lg.y + lg.displayHeight + 70 * U, H * 0.56);
-    this.add.image(W / 2, gy - 20 * k, 'ld_isl').setOrigin(0.5, 0).setScale(k);
-    const xa = W / 2 - IW / 2 + 70 * k, xb = W / 2 + IW / 2 - 130 * k;
-    this.ld = { xa, xb, gy, k };
-    // maquis por delante y el maqui dorado al final
-    this.ldMaquis = [];
-    const n = port ? 6 : 9;
-    for (let i = 0; i < n; i++) {
-      const x = xa + 60 * k + (xb - xa - 90 * k) * i / (n - 1), y = gy - 70 * k;
-      const halo = this.add.image(x, y, 'ld_glow').setTint(0xa86bff).setAlpha(0.35).setScale(0.7 * k * 2).setBlendMode('ADD');
-      const m = this.add.image(x, y, 'ld_maqui').setScale(0.5 * k * 1.4);
-      this.tweens.add({ targets: [m, halo], y: y - 6 * k, duration: 900 + i * 37, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-      this.ldMaquis.push({ x, m, halo, eaten: false });
+    lg.setScale(Math.min((port ? W * 0.78 : W * 0.3) / lg.width, (port ? H * 0.26 : H * 0.34) / lg.height)).setY(port ? H * 0.1 : H * 0.03);
+    // el pudú corre en el centro y el suelo pasa bajo sus patas (a la velocidad de su paso, para que no patine)
+    const k = port ? Math.min(W / 300, 1.35) : Math.min(H / 640, 1.2);      // escala del conjunto
+    const gy = port ? H * 0.5 : Math.max(lg.y + lg.displayHeight + 150 * k, H * 0.58);
+    const GW = port ? W : Math.min(W * 0.7, 980 * k), gx0 = W / 2 - GW / 2;
+    const ts = k * 0.62, gh = 150 * ts;                             // alto exacto de la imagen: no se repite hacia abajo
+    this.ldGround = this.add.tileSprite(gx0, gy - 22 * k, GW, gh, 'ld_ground').setOrigin(0, 0);
+    this.ldGround.tileScaleX = this.ldGround.tileScaleY = ts;
+    // los extremos del suelo se desvanecen (máscara con degradado; sin cortes rectos)
+    if (this.renderer.type === Phaser.WEBGL) {
+      const t = this.textures.createCanvas('ld_gmask', 256, 4), c = t.getContext(), g = c.createLinearGradient(0, 0, 256, 0);
+      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.22, 'rgba(0,0,0,1)'); g.addColorStop(0.78, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = g; c.fillRect(0, 0, 256, 4); t.refresh();
+      const mk = this.make.image({ x: gx0, y: gy - 22 * k, key: 'ld_gmask', add: false }).setOrigin(0, 0).setDisplaySize(GW, gh);
+      this.ldGround.setMask(mk.createBitmapMask());
     }
-    const gx = xb + 70 * k, gyy = gy - 110 * k;
-    this.ldGoldHalo = this.add.image(gx, gyy, 'ld_glow').setTint(0xffd27a).setAlpha(0.5).setScale(2.6 * k).setBlendMode('ADD');
-    this.ldGold = this.add.image(gx, gyy, 'ld_gold').setScale(0.42 * k * 1.4);
-    this.tweens.add({ targets: [this.ldGold, this.ldGoldHalo], y: gyy - 8 * k, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    // el pudú (misma proporción respecto de la isla que en el juego)
-    this.ldPudu = this.add.sprite(xa, gy + 4 * k, 'ld_pudu', 6).setOrigin(0.5, 200 / 208).setScale(0.9 / 0.6 * k * 1.15);
-    this.ldPudu.play('ld_idle');
-    this.ldDust = this.add.particles(0, 0, 'ld_glow', { speedX: { min: -60, max: -20 }, speedY: { min: -30, max: -5 }, lifespan: 420,
-      scale: { start: 0.22 * k * 2, end: 0 }, alpha: { start: 0.5, end: 0 }, tint: 0xcdb98e, frequency: 70, emitting: false });
-    this.ldPct = this.add.text(W / 2, gy + 120 * k * (port ? 1.1 : 1) + 6 * U, '0 %', { fontFamily: FONT, fontSize: Math.round(16 * U) + 'px', fontStyle: '700', color: GOLD }).setOrigin(0.5);
+    const ps = 0.62 * k;                                         // escala del pudú
+    this.ld = { gy, k, ps, cx: W / 2, speed: PHYS.maxRun * ps / 0.9, x0: gx0, x1: gx0 + GW };
+    this.ldShadow = this.add.ellipse(W / 2, gy + 6 * k, 90 * k, 14 * k, 0x000000, 0.35);
+    this.ldPudu = this.add.sprite(W / 2, gy + 4 * k, 'pudu', 0).setOrigin(0.5, 200 / 208).setScale(ps).play('ld_run');
+    this.ldPudu.on('animationcomplete-ld_hop', () => this.ldPudu.play('ld_run'));
+    this.ldDust = this.add.particles(0, 0, 'ld_glow', { speedX: { min: -140, max: -60 }, speedY: { min: -30, max: -5 }, lifespan: 380,
+      scale: { start: 0.3 * k, end: 0 }, alpha: { start: 0.45, end: 0 }, tint: 0xcdb98e, frequency: 90 });
+    this.ldMaquis = []; this.nextMaqui = performance.now() + 700; this.maquiN = 0;
+    // avance real: una línea dorada delgada y el porcentaje
+    const by = gy + 74 * k, bw = Math.min(GW * 0.5, 320 * k);
+    this.add.rectangle(W / 2, by, bw, 3 * k, 0x1c3236).setOrigin(0.5);
+    this.ldBar = this.add.rectangle(W / 2 - bw / 2, by, 1, 3 * k, 0xc9a46c).setOrigin(0, 0.5); this.ldBarW = bw;
+    this.ldPct = this.add.text(W / 2, by + 16 * k, '0 %', { fontFamily: FONT, fontSize: Math.round(15 * U) + 'px', fontStyle: '700', color: GOLD }).setOrigin(0.5, 0);
     // carta de consejo / dato, con el panel de la interfaz
     const CW = port ? W * 0.9 : Math.min(W * 0.62, 640 * U), CH = (port ? 136 : 104) * U;
-    const cy0 = this.ldPct.y + 22 * U, cx0 = W / 2 - CW / 2;
+    const cy0 = this.ldPct.y + 30 * U, cx0 = W / 2 - CW / 2;
     drawOrganicPanel(this.add.graphics(), cx0, cy0, cx0 + CW, cy0 + CH, U);
     const iconX = cx0 + 44 * U;
     this.ldIconHalo = this.add.image(iconX, cy0 + CH / 2, 'ld_glow').setTint(0xa86bff).setAlpha(0.35).setScale(1.2 * U).setBlendMode('ADD');
@@ -826,29 +828,50 @@ class Preload extends Phaser.Scene {
   }
   tickLoader(time, dt) {
     if (!this.ldPudu || this.leaving) return;
-    const { xa, xb } = this.ld, p = this.ldPudu, now = performance.now();
-    const rdt = Math.min(120, now - (this.lastT || now)); this.lastT = now;   // tiempo real entre cuadros
+    const now = performance.now(), rdt = Math.min(120, now - (this.lastT || now)) / 1000; this.lastT = now;   // reloj real
     if (now - this.cardAt > this.cardDelay) { this.cardAt = now; this.cardDelay = 3400; this.nextCard(); }
-    // avanza suave hacia la carga real; al final, más rápido
-    if (this.done && this.finalV === undefined) this.finalV = Math.max(1.1, (1 - this.shown) / 0.8);   // la carrera final dura menos de 1 s
-    const vmax = (this.done ? this.finalV : 0.42) * rdt / 1000, prev = this.shown;
-    this.shown = Math.min(this.target, this.shown + vmax);
-    const moving = this.shown - prev > 0.0004;
-    p.x = xa + (xb - xa) * this.shown;
-    if (moving) { if (p.anims.currentAnim?.key !== 'ld_run') p.play('ld_run'); }
-    else if (p.anims.currentAnim?.key !== 'ld_idle') p.play('ld_idle');
-    p.scaleY = p.scaleX * (moving ? 1 : 1 + Math.sin(time / 1000 * 2.6) * 0.014);
-    this.ldDust.emitting = moving; this.ldDust.setPosition(p.x - 26 * this.ld.k, this.ld.gy - 6 * this.ld.k);
-    this.ldPct.setText(Math.round(Math.min(1, this.done ? this.shown : this.target) * 100) + ' %');
-    for (const m of this.ldMaquis) if (!m.eaten && p.x > m.x - 8) {
-      m.eaten = true; this.tweens.killTweensOf([m.m, m.halo]);
-      this.tweens.add({ targets: [m.m, m.halo], scale: '*=1.5', alpha: 0, y: '-=14', duration: 240, ease: 'Quad.out' });
+    const { gy, k, cx, speed } = this.ld, p = this.ldPudu;
+    // el suelo y los maquis pasan a la velocidad del paso del pudú
+    this.ldGround.tilePositionX += speed * rdt / this.ldGround.tileScaleX;
+    const hop = p.anims.currentAnim && p.anims.currentAnim.key === 'ld_hop';
+    const bob = hop ? 0 : -Math.abs(Math.sin(now / 1000 * Math.PI * 20 / 11 * 2)) * 3 * k;   // leve rebote al ritmo del galope
+    if (!hop) p.y = gy + 4 * k + bob;
+    this.ldShadow.setScale(hop ? 0.7 : 1, 1).setAlpha(hop ? 0.2 : 0.35);
+    this.ldDust.setPosition(cx - 34 * k, gy - 4 * k); this.ldDust.emitting = !hop;
+    // de vez en cuando aparece un maqui; uno de cada tres va alto y el pudú da un saltito para atraparlo
+    if (now > this.nextMaqui && !this.done) {
+      const high = this.maquiN++ % 3 === 2, y = gy - (high ? 135 : 70) * k, x = this.ld.x1 + 20 * k;
+      const halo = this.add.image(x, y, 'ld_glow').setTint(0xa86bff).setAlpha(0.22).setScale(0.9 * k).setBlendMode('ADD');
+      const m = this.add.image(x, y, 'ld_maqui').setScale(0.55 * k);
+      this.ldMaquis.push({ m, halo, high, hopped: false });
+      this.nextMaqui = now + 1100 + Math.random() * 900;
     }
+    for (const q of this.ldMaquis) {
+      if (q.dead) continue;
+      q.m.x -= speed * rdt; q.halo.x = q.m.x;
+      const fa = Phaser.Math.Clamp(Math.min(this.ld.x1 - q.m.x, q.m.x - this.ld.x0) / (90 * k), 0, 1); q.m.alpha = fa; q.halo.alpha = 0.22 * fa;
+      if (q.high && !q.hopped && q.m.x - cx < speed * 0.32) {
+        q.hopped = true; p.play('ld_hop');
+        this.tweens.add({ targets: p, y: gy + 4 * k - 70 * k, duration: 220, ease: 'Quad.out', yoyo: true, hold: 30 });
+      }
+      if (q.m.x < cx + 24 * k) {
+        q.dead = true;
+        this.tweens.add({ targets: [q.m, q.halo], scale: '*=1.6', alpha: 0, y: '-=16', duration: 240, ease: 'Quad.out', onComplete: () => { q.m.destroy(); q.halo.destroy(); } });
+      }
+    }
+    this.ldMaquis = this.ldMaquis.filter(q => !q.dead || q.m.active);
+    // avance real (con un mínimo en pantalla para alcanzar a leer la primera carta)
+    const minT = 2600, tReady = Math.min(1, (now - this.t0) / minT);
+    const goal = this.done ? Math.min(1, tReady) : Math.min(this.target, 0.97);
+    this.shown += (goal - this.shown) * Math.min(1, rdt * 4);
+    if (this.done && tReady >= 1 && this.shown > 0.995) this.shown = 1;
+    this.ldBar.width = Math.max(1, this.ldBarW * this.shown);
+    this.ldPct.setText(Math.round(this.shown * 100) + ' %');
     if (this.done && this.shown >= 1) {
-      this.leaving = true; p.play('ld_idle');
-      this.tweens.killTweensOf([this.ldGold, this.ldGoldHalo]);
-      this.tweens.add({ targets: [this.ldGold, this.ldGoldHalo], scale: '*=1.6', alpha: 0, duration: 320, ease: 'Quad.out' });
-      this.time.delayedCall(260, () => { this.cameras.main.fadeOut(320, 2, 6, 8); this.cameras.main.once('camerafadeoutcomplete', () => this.go()); });
+      // listo: el pudú acelera y sale corriendo por la derecha; la pantalla se funde hacia el menú
+      this.leaving = true;
+      this.tweens.add({ targets: [p, this.ldShadow], x: '+=' + (this.ld.x1 - cx + 120 * k), duration: 700, ease: 'Quad.in' });
+      this.time.delayedCall(380, () => { this.cameras.main.fadeOut(360, 2, 6, 8); this.cameras.main.once('camerafadeoutcomplete', () => this.go()); });
     }
   }
 }
