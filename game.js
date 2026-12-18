@@ -21,7 +21,7 @@ function computeSize() {
 }
 // Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
 // Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
-const ASSET_V = '?v=20261216a';
+const ASSET_V = '?v=20261217a';
 // Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
 const DEPTH_FX = !/[?&]noprof\b/.test(location.search);
 const HI = 2;
@@ -692,8 +692,9 @@ class Preload extends Phaser.Scene {
   }
   create() {
     const mk = (key, frames, rate, repeat) => this.anims.create({ key, frames: this.anims.generateFrameNumbers('pudu', { frames }), frameRate: rate, repeat });
-    // 12 fps: la cadencia original del dibujo (a 60 Hz cada dibujo dura 5 refrescos parejos)
-    mk('run', ANIM.run, 12, -1); mk('idle', ANIM.idle, 1, -1); mk('jump', ANIM.jump, 12, 0); mk('apex', ANIM.apex, 1, 0); mk('fall', ANIM.fall, 1, 0);
+    // 20 fps a velocidad máxima: así el pie que toca el suelo retrocede lo mismo que avanza el pudú (medido en los dibujos:
+    // ~18 px por cuadro a la escala del juego → 380 px/s ≈ 21 fps). 20, 15 y 12 fps caen parejos en pantallas de 60 y 120 Hz.
+    mk('run', ANIM.run, 20, -1); mk('idle', ANIM.idle, 1, -1); mk('jump', ANIM.jump, 12, 0); mk('apex', ANIM.apex, 1, 0); mk('fall', ANIM.fall, 1, 0);
     makeTextures(this);
     this.registry.set('muted', store('rpr-muted') === '1');
     let ref = ''; try { const h = document.referrer && new URL(document.referrer).hostname; if (h && h !== location.hostname) ref = h.replace(/^www\./, ''); } catch (e) {}
@@ -2134,16 +2135,18 @@ class Game extends Phaser.Scene {
     const pv = this.pv, face = p.flipX ? -1 : 1;
     let tiltTo = 0;
     if (airAnim) {
-      const vy = b.velocity.y;
+      const vy = b.velocity.y; pv.anims.timeScale = 1;
       if (vy < -320) { if (!pv.anims.currentAnim || pv.anims.currentAnim.key !== 'jump') pv.play('jump'); }
       else pv.play(vy < 220 ? 'apex' : 'fall', true);
       tiltTo = Phaser.Math.Clamp(vy / 1300, -1, 1) * 9 * face;      // sube algo echado atrás, cae inclinado hacia adelante
     } else if (Math.abs(b.velocity.x) > 40) {
       pv.play('run', true);
-      tiltTo = 2.5 * face * Math.abs(b.velocity.x) / PHYS.maxRun;
+      const sp = Math.abs(b.velocity.x) / PHYS.maxRun;
+      pv.anims.timeScale = sp >= 0.8 ? 1 : sp >= 0.5 ? 0.75 : 0.6;   // 20 / 15 / 12 fps según la velocidad, siempre en pasos parejos
+      tiltTo = 2.5 * face * sp;
       this.stepT -= dt;
       if (this.stepT <= 0) { playSfx(this, SFX.step, { volume: 0.22, rate: 0.9 + Math.random() * 0.2 }); this.stepT = 300; }
-    } else pv.play('idle', true);
+    } else { pv.anims.timeScale = 1; pv.play('idle', true); }
     this.tilt += (tiltTo - this.tilt) * (1 - Math.pow(0.8, dt / 16.7));
 
     this.prevBottom = b.bottom;
@@ -2417,7 +2420,7 @@ const size = computeSize();
 window.RPR_SIZE = size;
 const game = window.__rpr = new Phaser.Game({
   type: /[?&]canvas\b/.test(location.search) ? Phaser.CANVAS : Phaser.AUTO, parent: 'game', width: size.W, height: size.H, backgroundColor: '#050d0f',
-  physics: { default: 'arcade', arcade: { debug: false, fps: 120 } },   // 120 pasos/s: movimiento fluido también en pantallas de 120 Hz
+  physics: { default: 'arcade', arcade: { debug: false, fixedStep: false } },   // un paso por cuadro de pantalla: fluido en 60, 120, 144 o 165 Hz
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 3 }, render: { antialias: true },
   scene: [Preload, Menu, Game, Overlay],
