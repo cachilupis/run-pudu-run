@@ -21,7 +21,7 @@ function computeSize() {
 }
 // Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
 // Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
-const ASSET_V = '?v=20261217b';
+const ASSET_V = '?v=20261218a';
 // Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
 const DEPTH_FX = !/[?&]noprof\b/.test(location.search);
 const HI = 2;
@@ -567,6 +567,48 @@ class ButtonGroup {
 }
 
 // ---------- Texturas generadas (brillo, aves, partículas) ----------
+// Panel de la interfaz: verde muy oscuro, borde dorado irregular y una línea interior tenue
+function drawOrganicPanel(g, x0, y0, x1, y1, U) {
+  const rough = (inset, seed) => {
+    const pts = [], steps = 64, rr = 22 * U;
+    const jitter = i => Math.sin(i * 12.9898 + seed) * 43758.5453 % 1 * 2.4 * U;
+    const path = [[x0 + inset + rr, y0 + inset], [x1 - inset - rr, y0 + inset], [x1 - inset, y0 + inset + rr], [x1 - inset, y1 - inset - rr],
+      [x1 - inset - rr, y1 - inset], [x0 + inset + rr, y1 - inset], [x0 + inset, y1 - inset - rr], [x0 + inset, y0 + inset + rr]];
+    path.forEach(([ax, ay], k) => {
+      const [bx, by] = path[(k + 1) % path.length];
+      for (let i = 0; i < steps / 8; i++) { const t = i / (steps / 8); const j = jitter(k * 10 + i); pts.push(new Phaser.Math.Vector2(ax + (bx - ax) * t + j, ay + (by - ay) * t - j)); }
+    });
+    return pts;
+  };
+  const outer = rough(0, 1.7);
+  g.fillStyle(0x041012, 0.9).fillPoints(outer, true);
+  g.lineStyle(2.2 * U, 0xc9a46c, 0.95).strokePoints(outer, true, true);
+  g.lineStyle(1 * U, 0xc9a46c, 0.28).strokePoints(rough(7 * U, 4.2), true, true);
+  return g;
+}
+
+// Pantalla de carga: consejos de juego y datos del pudú (se alternan)
+const LOAD_TIPS = [
+  'En el aire puedes saltar otra vez: el doble salto te lleva a las islas altas.',
+  'Las ramas secas tienen espinas: sáltalas, no las toques.',
+  'Los bloques agrietados se desmoronan al pisarlos: no te detengas sobre ellos.',
+  'Las islas que se mueven te llevan con ellas: espera el momento justo para subir.',
+  'Con viento en contra avanzas menos en el aire: salta en la calma entre ráfagas.',
+  'En La crecida el agua no deja de subir: busca siempre terreno alto.',
+  'El reloj parte cuando te mueves por primera vez: mira el camino antes de correr.',
+  'Junta casi todos los maquis y termina rápido para ganar las 3 estrellas.',
+];
+const LOAD_TIPS_TOUCH = ['Pon el teléfono en horizontal para ver más del bosque.'];
+const LOAD_FACTS = [
+  'El pudú está entre los ciervos más pequeños del mundo: mide unos 40 cm de alto.',
+  'El pudú vive en los bosques lluviosos del sur de Chile y Argentina.',
+  'Los pudúes machos tienen cuernos cortos y rectos, como pequeñas espigas.',
+  'Las crías de pudú nacen con manchas claras en el lomo, que las ayudan a esconderse.',
+  'El pudú come hojas, brotes, flores y frutos del bosque.',
+  'El maqui es un arbusto nativo del sur de Chile; su fruto es una baya morada.',
+  'Los perros sueltos y la pérdida de bosque son las mayores amenazas del pudú.',
+];
+
 // Distorsión bajo el agua (WebGL): ondula lo que queda bajo la línea del agua; los botones táctiles quedan fuera
 const WATER_FRAG = `
 precision mediump float;
@@ -664,15 +706,35 @@ function makeTextures(scene) {
 }
 
 // =====================================================
+class Boot extends Phaser.Scene {
+  constructor() { super('Boot'); }
+  preload() {
+    const A = 'assets/load/', V = ASSET_V;
+    this.load.image('ld_bg', A + 'bg.webp' + V); this.load.image('ld_logo', A + 'logo_s.webp' + V);
+    this.load.image('ld_gold', A + 'gold_s.webp' + V); this.load.image('ld_maqui', 'assets/maqui.png' + V);
+    this.load.image('ld_isl', 'assets/isl/isl_960_1.webp' + V);
+    this.load.spritesheet('ld_pudu', A + 'pudu_s.webp' + V, { frameWidth: 106, frameHeight: 125 });
+  }
+  create() {
+    const t = this.textures.createCanvas('ld_glow', 64, 64), c = t.getContext(), g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); t.refresh();
+    this.anims.create({ key: 'ld_run', frames: this.anims.generateFrameNumbers('ld_pudu', { frames: ANIM.run }), frameRate: 20, repeat: -1 });
+    this.anims.create({ key: 'ld_idle', frames: this.anims.generateFrameNumbers('ld_pudu', { frames: ANIM.idle }), frameRate: 1, repeat: -1 });
+    // la letra de la interfaz antes de escribir (máximo 1,5 s de espera)
+    const go = () => { if (!this.started) { this.started = true; this.scene.start('Preload'); } };
+    if (document.fonts && document.fonts.load) Promise.race([Promise.all([document.fonts.load('700 20px Alegreya'), document.fonts.load('500 16px Alegreya')]), new Promise(r => setTimeout(r, 1500))]).then(go, go);
+    else go();
+  }
+}
+
+// Pantalla de carga: el pudú cruza una isla comiéndose los maquis a medida que carga el juego.
+// Si la carga se demora, el pudú se detiene a esperar (y las cartas siguen rotando); al terminar corre hasta el maqui dorado.
 class Preload extends Phaser.Scene {
   constructor() { super('Preload'); }
   preload() {
     zoomCam(this);
-    const { W, H } = view(this);
-    const bar = this.add.rectangle(W / 2 - 160, H / 2, 4, 4, 0x6fc79a).setOrigin(0, 0.5);
-    this.add.rectangle(W / 2, H / 2, 324, 8).setStrokeStyle(1, 0x2f5a52);
-    this.add.text(W / 2, H / 2 - 30, 'Cargando el bosque…', { fontFamily: FONT, fontSize: 18, color: '#9fc7b8' }).setOrigin(0.5);
-    this.load.on('progress', p => bar.width = 320 * p);
+    this.buildLoader();
+    this.load.on('progress', p => { this.target = Math.max(this.target, p * 0.97); });
     const A = 'assets/', V = ASSET_V;
     ['w1_far','w1_mount','w1_trees','w1_near','b2_clouds','b2_mount','b2_cliff','b2_trunk','b2_tree','w2_far','w2_mid','w2_rays','w2_near','w2_front','cover_art','victory_frame','victoria_titulo','logo','board','pausa_title','defeat_title']
       .forEach(k => this.load.image(k, A + k + '.webp' + V));
@@ -700,8 +762,94 @@ class Preload extends Phaser.Scene {
     let ref = ''; try { const h = document.referrer && new URL(document.referrer).hostname; if (h && h !== location.hostname) ref = h.replace(/^www\./, ''); } catch (e) {}
     track('session', { dev: (IS_TOUCH() ? 'movil' : 'escritorio') + ':' + (innerHeight > innerWidth ? 'vertical' : 'horizontal') + (STANDALONE() ? ':app' : ''), ref });
     const q = location.search.match(/[?&]nivel=(\d+)/), li = q ? +q[1] - 1 : -1;
-    const go = () => LEVELS[li] ? this.scene.start('Game', { level: li, hard: /[?&]dificil\b/.test(location.search) }) : this.scene.start('Menu');
-    if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('700 20px Alegreya'), document.fonts.load('500 16px Alegreya')]).then(go, go); else go();
+    this.go = () => LEVELS[li] ? this.scene.start('Game', { level: li, hard: /[?&]dificil\b/.test(location.search) }) : this.scene.start('Menu');
+    this.target = 1; this.done = true;    // el pudú termina su carrera y entonces se pasa al juego
+  }
+
+  buildLoader() {
+    const { W, H } = view(this), U = uiK(this), port = H > W;
+    this.target = 0; this.shown = 0; this.done = false; this.leaving = false; this.t0 = this.time.now;
+    // fondo oscuro (el bosque en penumbra): se entiende que es una carga, no una partida
+    const bg = this.add.image(W / 2, H / 2, 'ld_bg'); bg.setScale(Math.max(W / bg.width, H / bg.height));
+    const lg = this.add.image(W / 2, 0, 'ld_logo').setOrigin(0.5, 0);
+    lg.setScale(Math.min((port ? W * 0.78 : W * 0.3) / lg.width, (port ? H * 0.26 : H * 0.36) / lg.height)).setY(port ? H * 0.11 : H * 0.03);
+    // la isla por donde corre el pudú (borde de abajo irregular, de las islas del juego)
+    const IW = port ? W * 0.94 : Math.min(W * 0.66, 900 * U), k = IW / 960;
+    const gy = port ? H * 0.55 : Math.max(lg.y + lg.displayHeight + 70 * U, H * 0.56);
+    this.add.image(W / 2, gy - 20 * k, 'ld_isl').setOrigin(0.5, 0).setScale(k);
+    const xa = W / 2 - IW / 2 + 70 * k, xb = W / 2 + IW / 2 - 130 * k;
+    this.ld = { xa, xb, gy, k };
+    // maquis por delante y el maqui dorado al final
+    this.ldMaquis = [];
+    const n = port ? 6 : 9;
+    for (let i = 0; i < n; i++) {
+      const x = xa + 60 * k + (xb - xa - 90 * k) * i / (n - 1), y = gy - 70 * k;
+      const halo = this.add.image(x, y, 'ld_glow').setTint(0xa86bff).setAlpha(0.35).setScale(0.7 * k * 2).setBlendMode('ADD');
+      const m = this.add.image(x, y, 'ld_maqui').setScale(0.5 * k * 1.4);
+      this.tweens.add({ targets: [m, halo], y: y - 6 * k, duration: 900 + i * 37, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      this.ldMaquis.push({ x, m, halo, eaten: false });
+    }
+    const gx = xb + 70 * k, gyy = gy - 110 * k;
+    this.ldGoldHalo = this.add.image(gx, gyy, 'ld_glow').setTint(0xffd27a).setAlpha(0.5).setScale(2.6 * k).setBlendMode('ADD');
+    this.ldGold = this.add.image(gx, gyy, 'ld_gold').setScale(0.42 * k * 1.4);
+    this.tweens.add({ targets: [this.ldGold, this.ldGoldHalo], y: gyy - 8 * k, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    // el pudú (misma proporción respecto de la isla que en el juego)
+    this.ldPudu = this.add.sprite(xa, gy + 4 * k, 'ld_pudu', 6).setOrigin(0.5, 200 / 208).setScale(0.9 / 0.6 * k * 1.15);
+    this.ldPudu.play('ld_idle');
+    this.ldDust = this.add.particles(0, 0, 'ld_glow', { speedX: { min: -60, max: -20 }, speedY: { min: -30, max: -5 }, lifespan: 420,
+      scale: { start: 0.22 * k * 2, end: 0 }, alpha: { start: 0.5, end: 0 }, tint: 0xcdb98e, frequency: 70, emitting: false });
+    this.ldPct = this.add.text(W / 2, gy + 120 * k * (port ? 1.1 : 1) + 6 * U, '0 %', { fontFamily: FONT, fontSize: Math.round(16 * U) + 'px', fontStyle: '700', color: GOLD }).setOrigin(0.5);
+    // carta de consejo / dato, con el panel de la interfaz
+    const CW = port ? W * 0.9 : Math.min(W * 0.62, 640 * U), CH = (port ? 136 : 104) * U;
+    const cy0 = this.ldPct.y + 22 * U, cx0 = W / 2 - CW / 2;
+    drawOrganicPanel(this.add.graphics(), cx0, cy0, cx0 + CW, cy0 + CH, U);
+    const iconX = cx0 + 44 * U;
+    this.ldIconHalo = this.add.image(iconX, cy0 + CH / 2, 'ld_glow').setTint(0xa86bff).setAlpha(0.35).setScale(1.2 * U).setBlendMode('ADD');
+    this.ldIcon = this.add.image(iconX, cy0 + CH / 2, 'ld_maqui').setScale(0.75 * U);
+    const tx = (iconX + 30 * U + cx0 + CW - 18 * U) / 2, tw = cx0 + CW - 22 * U - (iconX + 34 * U);
+    this.ldLabel = this.add.text(tx, cy0 + 20 * U, '', { fontFamily: FONT, fontSize: Math.round(15 * U) + 'px', fontStyle: '700', color: GOLD }).setOrigin(0.5, 0);
+    this.ldBody = this.add.text(tx, cy0 + 20 * U + 24 * U, '', { fontFamily: FONT, fontSize: Math.round((port ? 17 : 19) * U) + 'px', color: CREAM, align: 'center',
+      wordWrap: { width: tw, useAdvancedWrap: true }, lineSpacing: 2 * U }).setOrigin(0.5, 0);
+    const tips = LOAD_TIPS.concat(IS_TOUCH() ? LOAD_TIPS_TOUCH : []);
+    this.ldCards = []; let ti = Math.floor(Math.random() * tips.length), fi = Math.floor(Math.random() * LOAD_FACTS.length);
+    for (let i = 0; i < 6; i++) { this.ldCards.push(['Consejo', tips[(ti + i) % tips.length]], ['¿Sabías que…?', LOAD_FACTS[(fi + i) % LOAD_FACTS.length]]); }
+    this.ldCard = -1; this.nextCard(true);
+    this.cardAt = performance.now(); this.cardDelay = 2200;   // reloj real: el del juego se frena si el navegador va lento cargando
+    this.events.on('update', this.tickLoader, this);
+    this.events.once('shutdown', () => this.events.off('update', this.tickLoader, this));
+  }
+  nextCard(first) {
+    this.ldCard = (this.ldCard + 1) % this.ldCards.length;
+    const [label, body] = this.ldCards[this.ldCard], set = () => { this.ldLabel.setText(label); this.ldBody.setText(body); };
+    if (first) { set(); return; }
+    this.tweens.add({ targets: [this.ldLabel, this.ldBody], alpha: 0, duration: 220, onComplete: () => { set(); this.tweens.add({ targets: [this.ldLabel, this.ldBody], alpha: 1, duration: 260 }); } });
+  }
+  tickLoader(time, dt) {
+    if (!this.ldPudu || this.leaving) return;
+    const { xa, xb } = this.ld, p = this.ldPudu, now = performance.now();
+    const rdt = Math.min(120, now - (this.lastT || now)); this.lastT = now;   // tiempo real entre cuadros
+    if (now - this.cardAt > this.cardDelay) { this.cardAt = now; this.cardDelay = 3400; this.nextCard(); }
+    // avanza suave hacia la carga real; al final, más rápido
+    if (this.done && this.finalV === undefined) this.finalV = Math.max(1.1, (1 - this.shown) / 0.8);   // la carrera final dura menos de 1 s
+    const vmax = (this.done ? this.finalV : 0.42) * rdt / 1000, prev = this.shown;
+    this.shown = Math.min(this.target, this.shown + vmax);
+    const moving = this.shown - prev > 0.0004;
+    p.x = xa + (xb - xa) * this.shown;
+    if (moving) { if (p.anims.currentAnim?.key !== 'ld_run') p.play('ld_run'); }
+    else if (p.anims.currentAnim?.key !== 'ld_idle') p.play('ld_idle');
+    p.scaleY = p.scaleX * (moving ? 1 : 1 + Math.sin(time / 1000 * 2.6) * 0.014);
+    this.ldDust.emitting = moving; this.ldDust.setPosition(p.x - 26 * this.ld.k, this.ld.gy - 6 * this.ld.k);
+    this.ldPct.setText(Math.round(Math.min(1, this.done ? this.shown : this.target) * 100) + ' %');
+    for (const m of this.ldMaquis) if (!m.eaten && p.x > m.x - 8) {
+      m.eaten = true; this.tweens.killTweensOf([m.m, m.halo]);
+      this.tweens.add({ targets: [m.m, m.halo], scale: '*=1.5', alpha: 0, y: '-=14', duration: 240, ease: 'Quad.out' });
+    }
+    if (this.done && this.shown >= 1) {
+      this.leaving = true; p.play('ld_idle');
+      this.tweens.killTweensOf([this.ldGold, this.ldGoldHalo]);
+      this.tweens.add({ targets: [this.ldGold, this.ldGoldHalo], scale: '*=1.6', alpha: 0, duration: 320, ease: 'Quad.out' });
+      this.time.delayedCall(260, () => { this.cameras.main.fadeOut(320, 2, 6, 8); this.cameras.main.once('camerafadeoutcomplete', () => this.go()); });
+    }
   }
 }
 
@@ -928,22 +1076,7 @@ class Menu extends Phaser.Scene {
   // Panel oscuro con borde orgánico dibujado en vector (se adapta a cualquier tamaño sin pixelarse)
   organicPanel(x0, y0, x1, y1) {
     const U = this.U, cx = (x0 + x1) / 2, PW = x1 - x0;
-    const g = this.add.graphics();
-    const rough = (inset, seed) => {
-      const pts = [], steps = 64, rr = 22 * U;
-      const jitter = i => Math.sin(i * 12.9898 + seed) * 43758.5453 % 1 * 2.4 * U;
-      const path = [[x0 + inset + rr, y0 + inset], [x1 - inset - rr, y0 + inset], [x1 - inset, y0 + inset + rr], [x1 - inset, y1 - inset - rr],
-        [x1 - inset - rr, y1 - inset], [x0 + inset + rr, y1 - inset], [x0 + inset, y1 - inset - rr], [x0 + inset, y0 + inset + rr]];
-      path.forEach(([ax, ay], k) => {
-        const [bx, by] = path[(k + 1) % path.length];
-        for (let i = 0; i < steps / 8; i++) { const t = i / (steps / 8); const j = jitter(k * 10 + i); pts.push(new Phaser.Math.Vector2(ax + (bx - ax) * t + j, ay + (by - ay) * t - j)); }
-      });
-      return pts;
-    };
-    const outer = rough(0, 1.7);
-    g.fillStyle(0x041012, 0.9).fillPoints(outer, true);
-    g.lineStyle(2.2 * U, 0xc9a46c, 0.95).strokePoints(outer, true, true);
-    g.lineStyle(1 * U, 0xc9a46c, 0.28).strokePoints(rough(7 * U, 4.2), true, true);
+    const g = drawOrganicPanel(this.add.graphics(), x0, y0, x1, y1, U);
     // brillo suave arriba
     const shine = this.add.image(cx, y0 + 40 * U, 'glow').setTint(0x6fb3a8).setAlpha(0.12).setScale(PW / 160, 0.5 * U).setBlendMode('ADD');
     this.panel.push(g, shine);
@@ -2423,7 +2556,7 @@ const game = window.__rpr = new Phaser.Game({
   physics: { default: 'arcade', arcade: { debug: false, fixedStep: false } },   // un paso por cuadro de pantalla: fluido en 60, 120, 144 o 165 Hz
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 3 }, render: { antialias: true },
-  scene: [Preload, Menu, Game, Overlay],
+  scene: [Boot, Preload, Menu, Game, Overlay],
 });
 let rt;
 // Mientras se escribe el nombre, el teclado del teléfono achica la ventana: si el juego se redimensionara,
