@@ -21,7 +21,7 @@ function computeSize() {
 }
 // Algunas texturas de UI vienen al doble de resolución (se dibujan a la mitad de escala)
 // Versión de los archivos de assets/ (se guardan 7 días en caché): súbela cada vez que cambies un asset
-const ASSET_V = '?v=20261218c';
+const ASSET_V = '?v=20261218d';
 // Prototipo de profundidad (primer plano desenfocado + neblina entre capas): se activa con ?prof en la URL
 const DEPTH_FX = !/[?&]noprof\b/.test(location.search);
 const HI = 2;
@@ -606,7 +606,6 @@ const LOAD_FACTS = [
   'Las crías de pudú nacen con manchas claras en el lomo, que las ayudan a esconderse.',
   'El pudú come hojas, brotes, flores y frutos del bosque.',
   'El maqui es un arbusto nativo del sur de Chile; su fruto es una baya morada.',
-  'Los perros sueltos y la pérdida de bosque son las mayores amenazas del pudú.',
 ];
 
 // Distorsión bajo el agua (WebGL): ondula lo que queda bajo la línea del agua; los botones táctiles quedan fuera
@@ -791,8 +790,9 @@ class Preload extends Phaser.Scene {
     const ps = 0.62 * k;                                         // escala del pudú
     this.ld = { gy, k, ps, cx: W / 2, speed: PHYS.maxRun * 0.75 * ps / 0.9, x0: gx0, x1: gx0 + GW };   // 15/20 de la velocidad del juego: el suelo sigue al paso
     this.ldShadow = this.add.ellipse(W / 2, gy + 6 * k, 90 * k, 14 * k, 0x000000, 0.35);
-    this.ldPudu = this.add.sprite(W / 2, gy + 4 * k, 'pudu', 0).setOrigin(0.5, 200 / 208).setScale(ps).play('ld_run');
-    this.ldPudu.on('animationcomplete-ld_hop', () => this.ldPudu.play('ld_run'));
+    // los dibujos se eligen con el reloj real (no con el del juego, que se frena mientras el navegador está ocupado cargando)
+    this.ldPudu = this.add.sprite(W / 2, gy + 4 * k, 'pudu', 0).setOrigin(0.5, 200 / 208).setScale(ps);
+    this.hopAt = -1e9;
     this.ldDust = this.add.particles(0, 0, 'ld_glow', { speedX: { min: -140, max: -60 }, speedY: { min: -30, max: -5 }, lifespan: 380,
       scale: { start: 0.3 * k, end: 0 }, alpha: { start: 0.45, end: 0 }, tint: 0xcdb98e, frequency: 90 });
     this.ldMaquis = []; this.nextMaqui = performance.now() + 700; this.maquiN = 0;
@@ -827,14 +827,17 @@ class Preload extends Phaser.Scene {
     this.tweens.add({ targets: [this.ldLabel, this.ldBody], alpha: 0, duration: 220, onComplete: () => { set(); this.tweens.add({ targets: [this.ldLabel, this.ldBody], alpha: 1, duration: 260 }); } });
   }
   tickLoader(time, dt) {
-    if (!this.ldPudu || this.leaving) return;
+    if (!this.ldPudu) return;
     const now = performance.now(), rdt = Math.min(120, now - (this.lastT || now)) / 1000; this.lastT = now;   // reloj real
     if (now - this.cardAt > this.cardDelay) { this.cardAt = now; this.cardDelay = 3400; this.nextCard(); }
     const { gy, k, cx, speed } = this.ld, p = this.ldPudu;
     // el suelo y los maquis pasan a la velocidad del paso del pudú
     this.ldGround.tilePositionX += speed * rdt / this.ldGround.tileScaleX;
-    const hop = p.anims.currentAnim && p.anims.currentAnim.key === 'ld_hop';
-    if (!hop) p.y = gy + 4 * k;   // sin rebote extra: el dibujo ya trae su propio movimiento
+    // carrera a 15 dibujos por segundo de tiempo real; el saltito dura 520 ms con los dibujos de salto
+    const ht = (now - this.hopAt) / 520, hop = ht >= 0 && ht < 1;
+    if (hop) { p.setFrame([7, 8, 9, 9, 10, 10][Math.min(5, Math.floor(ht * 6))]); p.y = gy + 4 * k - Math.sin(ht * Math.PI) * 70 * k; }
+    else { p.setFrame(ANIM.run[Math.floor((now - this.t0) * 15 / 1000) % ANIM.run.length]); p.y = gy + 4 * k; }
+    if (this.leaving) return;                                      // al salir solo sigue la carrera
     this.ldShadow.setScale(hop ? 0.7 : 1, 1).setAlpha(hop ? 0.2 : 0.35);
     this.ldDust.setPosition(cx - 34 * k, gy - 4 * k); this.ldDust.emitting = !hop;
     // de vez en cuando aparece un maqui; uno de cada tres va alto y el pudú da un saltito para atraparlo
@@ -850,8 +853,7 @@ class Preload extends Phaser.Scene {
       q.m.x -= speed * rdt; q.halo.x = q.m.x;
       const fa = Phaser.Math.Clamp(Math.min(this.ld.x1 - q.m.x, q.m.x - this.ld.x0) / (90 * k), 0, 1); q.m.alpha = fa; q.halo.alpha = 0.22 * fa;
       if (q.high && !q.hopped && q.m.x - cx < speed * 0.32) {
-        q.hopped = true; p.play('ld_hop');
-        this.tweens.add({ targets: p, y: gy + 4 * k - 70 * k, duration: 220, ease: 'Quad.out', yoyo: true, hold: 30 });
+        q.hopped = true; this.hopAt = now;
       }
       if (q.m.x < cx + 24 * k) {
         q.dead = true;
