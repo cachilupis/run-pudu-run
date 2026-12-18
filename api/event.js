@@ -13,7 +13,7 @@ export default async function handler(req, res) {
     const b = body(req), e = clean(b.e, 20), uid = String(b.uid || '');
     if (!EVENTS.has(e) || !UID_RE.test(uid)) return res.status(400).json({ error: 'evento inválido' });
     if (await limited(req, 'ev', 120)) return res.status(429).end();
-    const d = day(), lv = Number.isInteger(b.level) && b.level >= 0 && b.level < 10 ? b.level : null;
+    const d = day(), lv = Number.isInteger(b.level) && b.level >= 0 && b.level < 12 ? b.level : null;
     const k = e + (lv !== null ? ':L' + lv : '');
     const cmds = [
       ['PFADD', 'rpr:u', uid], ['PFADD', `rpr:u:${d}`, uid], ['SADD', 'rpr:days', d],

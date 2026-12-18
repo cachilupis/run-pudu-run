@@ -99,7 +99,7 @@ class Level:
 
 # =====================================================================
 # Nivel 5 · Ascenso (bosque, alto)
-A = Level(name='Nivel 5 · Ascenso', preview=True, card=0, music='m_main', amb='birds', mood='day', width=11400, top=-1050,
+A = Level(name='Nivel 5 · Ascenso', card=0, music='m_main', amb='birds', mood='day', width=11400, top=-1050,
           sky=[0x5d93a9, 0x8cc0d4], skyFill=True,
           bg=[['w1_far', 0.02], ['b2_clouds', 0.04, 7], ['w1_mount', 0.12], ['w1_trees', 0.3], ['w1_near', 0.55]],
           rays={'layer': 'w1_mount', 'peaks': [940, 2900], 'y': 190, 'flips': [False, True], 'boost': 1.5}, goal=11000)
@@ -151,7 +151,7 @@ A.row(10400, GY - 60, 3); A.arc(10560, GY - 210, 3, 60, 50)
 
 # =====================================================================
 # Nivel 6 · La crecida (orilla con lluvia): el agua sube de a poco y el camino trepa hasta una meseta segura
-B = Level(name='Nivel 6 · La crecida', preview=True, card=0, music='m_orilla', amb='amb_rain', mood='rain', width=11200, top=-1750,
+B = Level(name='Nivel 6 · La crecida', card=0, music='m_orilla', amb='amb_rain', mood='rain', width=11200, top=-1750,
           sky=[0x55697a, 0x7d929d], skyFill=True, tint=0xbfcad6, bgTint=0xaebdca, playerTint=0xe6edf5,
           bg=[['w1_far', 0.02], ['b2_clouds', 0.05, 14], ['w1_mount', 0.12], ['w1_trees', 0.3], ['w1_near', 0.55]],
           goal=10650, goalY=-1140, flood={'rise': 38, 'delay': 2500, 'start': GY + 260, 'max': -1000})
